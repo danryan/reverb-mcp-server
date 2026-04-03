@@ -1,0 +1,20 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.coverage
+.env
+*.pem
+*.p8
+apple-music-token.txt
+
+# Virtual environments
+venv/
+env/
+ENV/
+.venv/
+
+# Claude Code local settings
+.claude/settings.local.json
