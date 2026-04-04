@@ -6,6 +6,7 @@
 ## Summary
 
 Fix the four categories of test gaps identified in the test quality assessment:
+
 1. DRY violation in conftest.py
 2. Missing tests in test_listings.py
 3. Shallow tests in test_server.py
@@ -20,6 +21,7 @@ Single branch, single PR. All test infrastructure - no production code changes.
 **Goal:** Eliminate the `mock_client` fixture and `_load_fixture` helper that are duplicated across 6 test files.
 
 **Changes to `tests/conftest.py`:**
+
 - Add `mock_client` fixture returning `MagicMock()`
 - Keep existing `_load_fixture` helper and 3 existing JSON fixtures
 - Add fixture wrappers for all remaining JSON files:
@@ -31,6 +33,7 @@ Single branch, single PR. All test infrastructure - no production code changes.
   - `shipping_regions_response` - loads `shipping_regions.json`
 
 **Files to strip local duplicates from:**
+
 - `tests/tools/test_listings.py` - remove `mock_client`, `_load_fixture`, `listing_data` fixture; rename all uses of `listing_data` to `listing_response` (the conftest fixture name)
 - `tests/tools/test_orders.py` - remove `mock_client`, `_load_fixture`, local `order_response`
 - `tests/tools/test_pricing.py` - remove `mock_client`, `_load_fixture`, local fixtures
@@ -51,6 +54,7 @@ No behavior change. Pure refactor.
 **New test classes:**
 
 ### `TestUpdateListingImages`
+
 - `test_success` - mock `client.put`, assert `success=True`, verify `photos` list in payload
 - `test_override_position_in_payload` - pass `photo_upload_method="override_position"`, verify it appears in payload
 - `test_missing_listing_id` - `listing_id=0`, assert `success=False`
@@ -58,12 +62,14 @@ No behavior change. Pure refactor.
 - `test_api_error` - `client.put` raises `ReverbMCPError`, assert `success=False`
 
 ### `TestCreateSale`
+
 - `test_success_with_percentage` - pass `percentage=10`, assert `success=True`, verify payload contains `percentage`
 - `test_success_with_sale_price` - pass `sale_price="999.00"`, assert `success=True`
 - `test_missing_listing_id` - `listing_id=0`, assert `success=False`
 - `test_api_error` - `client.post` raises `ReverbMCPError`, assert `success=False`
 
 **Additions to existing classes:**
+
 - `TestBumpListing.test_missing_listing_id` - `listing_id=0`, assert `success=False`
 - `TestBumpListing.test_api_error` - `client.post` raises `ReverbMCPError`, assert `success=False`
 - `TestUpdateListing.test_api_error` - `client.put` raises `ReverbMCPError`, assert `success=False`
@@ -72,7 +78,9 @@ No behavior change. Pure refactor.
 
 ## Section 3: test_server.py
 
-**Approach:** For each tool group, pick one representative handler. Patch `reverb_mcp.server._get_client` to return a `MagicMock`, patch the underlying module function, call the server-level function directly, assert JSON output and that the underlying function was called.
+**Approach:** For each tool group, pick one representative handler. Patch `reverb_mcp.server._get_client` to
+return a `MagicMock`, patch the underlying module function, call the server-level function directly, assert
+JSON output and that the underlying function was called.
 
 **New test class: `TestToolHandlers`**
 
@@ -89,6 +97,7 @@ One test per tool group (7 tests total):
 | `test_get_payouts_calls_through` | `get_payouts()` | `payments.get_payouts` |
 
 Each test asserts:
+
 1. `json.loads(result)` does not raise (output is valid JSON)
 2. The patched underlying function was called once
 
@@ -98,7 +107,9 @@ Each test asserts:
 
 **New test: `TestReadResourceUnknownHandler`**
 
-- `test_unknown_handler_raises` - temporarily patch `reverb_mcp.resources.provider._RESOURCE_HANDLERS` to map a valid URI to an unrecognized handler string (e.g., `"bogus_handler"`), then call `read_resource` with that URI, assert `ValueError` with message matching "Unknown resource handler"
+- `test_unknown_handler_raises` - temporarily patch `reverb_mcp.resources.provider._RESOURCE_HANDLERS` to map a
+  valid URI to an unrecognized handler string (e.g., `"bogus_handler"`), then call `read_resource` with that
+  URI, assert `ValueError` with message matching "Unknown resource handler"
 
 ---
 

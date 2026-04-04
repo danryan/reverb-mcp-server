@@ -1,35 +1,13 @@
 from __future__ import annotations
 
-import json
-from pathlib import Path
-from typing import Any
-from unittest.mock import MagicMock
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
 from reverb_mcp.exceptions import ReverbAPIError
 
-FIXTURES_DIR = Path(__file__).parent.parent / "fixtures"
-
-
-def _load_fixture(name: str) -> dict[str, Any]:
-    with (FIXTURES_DIR / name).open() as f:
-        return json.load(f)
-
-
-@pytest.fixture
-def mock_client() -> MagicMock:
-    return MagicMock()
-
-
-@pytest.fixture
-def search_listings_data() -> dict[str, Any]:
-    return _load_fixture("search_listings.json")
-
-
-@pytest.fixture
-def sold_listings_data() -> dict[str, Any]:
-    return _load_fixture("sold_listings.json")
+if TYPE_CHECKING:
+    from unittest.mock import MagicMock
 
 
 @pytest.fixture(autouse=True)
@@ -40,16 +18,11 @@ def clear_pricing_cache() -> None:
     pricing._cache._store.clear()
 
 
-@pytest.fixture
-def price_guide_data() -> dict[str, Any]:
-    return _load_fixture("price_guide.json")
-
-
 class TestSearchListings:
     """Tests for search_listings tool."""
 
-    def test_success(self, mock_client: MagicMock, search_listings_data: dict[str, Any]) -> None:
-        mock_client.get.return_value = search_listings_data
+    def test_success(self, mock_client: MagicMock, search_listings_response: dict[str, Any]) -> None:
+        mock_client.get.return_value = search_listings_response
 
         from reverb_mcp.tools.pricing import search_listings
 
@@ -76,8 +49,8 @@ class TestSearchListings:
         sig = inspect.signature(search_listings)
         assert "page" not in sig.parameters
 
-    def test_result_has_total_not_pages(self, mock_client: MagicMock, search_listings_data: dict[str, Any]) -> None:
-        mock_client.get.return_value = search_listings_data
+    def test_result_has_total_not_pages(self, mock_client: MagicMock, search_listings_response: dict[str, Any]) -> None:
+        mock_client.get.return_value = search_listings_response
 
         from reverb_mcp.tools.pricing import search_listings
 
@@ -86,8 +59,8 @@ class TestSearchListings:
         assert "total_pages" not in result["data"]
         assert "current_page" not in result["data"]
 
-    def test_second_call_uses_cache(self, mock_client: MagicMock, search_listings_data: dict[str, Any]) -> None:
-        mock_client.get.return_value = search_listings_data
+    def test_second_call_uses_cache(self, mock_client: MagicMock, search_listings_response: dict[str, Any]) -> None:
+        mock_client.get.return_value = search_listings_response
 
         from reverb_mcp.tools.pricing import search_listings
 
@@ -107,8 +80,8 @@ class TestSearchListings:
 class TestSearchSoldListings:
     """Tests for search_sold_listings."""
 
-    def test_forces_state_sold(self, mock_client: MagicMock, sold_listings_data: dict[str, Any]) -> None:
-        mock_client.get.return_value = sold_listings_data
+    def test_forces_state_sold(self, mock_client: MagicMock, sold_listings_response: dict[str, Any]) -> None:
+        mock_client.get.return_value = sold_listings_response
 
         from reverb_mcp.tools.pricing import search_sold_listings
 
@@ -125,8 +98,8 @@ class TestSearchSoldListings:
         result = search_sold_listings(mock_client, query="")
         assert result["success"] is False
 
-    def test_second_call_uses_cache(self, mock_client: MagicMock, sold_listings_data: dict[str, Any]) -> None:
-        mock_client.get.return_value = sold_listings_data
+    def test_second_call_uses_cache(self, mock_client: MagicMock, sold_listings_response: dict[str, Any]) -> None:
+        mock_client.get.return_value = sold_listings_response
 
         from reverb_mcp.tools.pricing import search_sold_listings
 
@@ -138,8 +111,8 @@ class TestSearchSoldListings:
 class TestGetPriceGuide:
     """Tests for get_price_guide tool."""
 
-    def test_success(self, mock_client: MagicMock, price_guide_data: dict[str, Any]) -> None:
-        mock_client.get.return_value = price_guide_data
+    def test_success(self, mock_client: MagicMock, price_guide_response: dict[str, Any]) -> None:
+        mock_client.get.return_value = price_guide_response
 
         from reverb_mcp.tools.pricing import get_price_guide
 
@@ -162,8 +135,8 @@ class TestGetPriceGuide:
         result = get_price_guide(mock_client, query="Juno")
         assert result["success"] is False
 
-    def test_second_call_uses_cache(self, mock_client: MagicMock, price_guide_data: dict[str, Any]) -> None:
-        mock_client.get.return_value = price_guide_data
+    def test_second_call_uses_cache(self, mock_client: MagicMock, price_guide_response: dict[str, Any]) -> None:
+        mock_client.get.return_value = price_guide_response
 
         from reverb_mcp.tools.pricing import get_price_guide
 

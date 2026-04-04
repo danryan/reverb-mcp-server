@@ -1,0 +1,6 @@
+{
+  "shipping_regions": [
+    {"code": "US", "name": "United States"},
+    {"code": "XX", "name": "Everywhere Else"}
+  ]
+}

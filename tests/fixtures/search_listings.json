@@ -1,0 +1,20 @@
+{
+  "listings": [
+    {
+      "id": 11111,
+      "title": "Roland Juno-106",
+      "price": {"amount": "1299.00", "currency": "USD"},
+      "condition": {"display_name": "Excellent"},
+      "state": {"slug": "live"}
+    },
+    {
+      "id": 22222,
+      "title": "Roland Juno-106 Synth",
+      "price": {"amount": "1350.00", "currency": "USD"},
+      "condition": {"display_name": "Very Good"},
+      "state": {"slug": "live"}
+    }
+  ],
+  "total": 2,
+  "_links": {}
+}

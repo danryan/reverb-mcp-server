@@ -6,22 +6,99 @@
 
 ## Stack
 
-- Python 3.11+ (use modern syntax: `dict[str, Any]` not `Dict`, `X | None` not `Optional[X]`)
-- Dependency management: Poetry (`pyproject.toml` + `poetry.lock`)
-- MCP SDK: `mcp`
-- HTTP: `requests`
-- Config: `python-dotenv`
-- Lint/format: `ruff`
-- Types: `mypy --strict`, `types-requests`
-- Test: `pytest`, `pytest-cov`, `pytest-mock`
+- **Python 3.11+** with modern syntax: `dict[str, Any]` not `Dict`, `X | None` not `Optional[X]`
+- **Dependency management:** uv (`pyproject.toml` + `uv.lock`)
+- **MCP SDK:** `mcp[cli]` — use `FastMCP` class from `mcp.server.fastmcp`
+- **HTTP:** `requests`
+- **Config:** `python-dotenv`
+- **Lint/format:** `ruff`
+- **Types:** `mypy --strict`, `types-requests`
+- **Test:** `pytest`, `pytest-cov`, `pytest-mock`
 
 No other runtime dependencies. Do not add `httpx`, `aiohttp`, `pydantic`, or anything else.
+
+## Project Structure
+
+Initialize with `uv init --lib reverb-mcp-server` to get the `src/` layout. Then add the test tree manually.
+
+```
+reverb-mcp-server/
+├── pyproject.toml
+├── uv.lock
+├── .env.example
+├── .gitignore
+├── src/
+│   └── reverb_mcp/
+│       ├── __init__.py
+│       ├── exceptions.py        # project base exception + derived exceptions
+│       ├── config.py            # env var loading via python-dotenv
+│       ├── client.py            # HTTP client wrapper
+│       ├── server.py            # MCP server entry point
+│       ├── utils/
+│       │   ├── __init__.py
+│       │   ├── errors.py
+│       │   ├── rate_limiter.py
+│       │   ├── pagination.py
+│       │   └── cache.py
+│       ├── tools/
+│       │   ├── __init__.py
+│       │   ├── reference.py
+│       │   ├── pricing.py
+│       │   ├── listings.py
+│       │   ├── orders.py
+│       │   ├── negotiations.py
+│       │   ├── shop.py
+│       │   └── payments.py
+│       ├── resources/
+│       │   └── __init__.py
+│       └── prompts/
+│           ├── __init__.py
+│           └── templates.py
+└── tests/
+    ├── __init__.py
+    ├── conftest.py              # shared fixtures, mock client setup
+    ├── fixtures/
+    │   └── *.json               # mock API response payloads
+    ├── unit/
+    │   ├── __init__.py
+    │   └── test_*.py            # one per utils/ module
+    └── tools/
+        ├── __init__.py
+        └── test_*.py            # one per tools/ module
+```
+
+Key points:
+- Use `--lib` flag — plain `uv init` creates a flat layout without `src/`
+- Every directory with `.py` files needs an `__init__.py`
+- Package name uses underscores (`reverb_mcp`), project name uses hyphens (`reverb-mcp-server`)
+- `server.py` is the MCP entry point — configure `[project.scripts]` in `pyproject.toml` to point here
+
+## uv Commands
+
+```bash
+# Initialize project (--lib for src/ layout)
+uv init --lib reverb-mcp-server
+
+# Add dependencies
+uv add "mcp[cli]"
+uv add requests python-dotenv
+
+# Add dev dependencies
+uv add --group dev mypy pytest pytest-cov pytest-mock ruff types-requests
+
+# Run project commands
+uv run <command>
+
+# MCP development
+uv run mcp dev server.py          # test with MCP Inspector
+uv run mcp install server.py      # install to Claude Desktop
+```
 
 ## Build Order
 
 Follow this sequence. Every step uses TDD: write a failing test, make it pass, refactor, then move on.
 
-1. **Scaffold** — `poetry init`, `pyproject.toml`, directory tree, `.env.example`, all `__init__.py` files. Run `poetry install`.
+1. **Scaffold** — `uv init --lib`, `pyproject.toml`, directory tree, `.env.example`, all `__init__.py` files. Run `uv sync`.
 2. **config.py** — Load `.env` via `python-dotenv`. Export `REVERB_API_TOKEN`, `REVERB_ENV`, `BASE_URL`, `RATE_LIMIT_RPS`, `CACHE_TTL_HOURS`, `LOG_LEVEL`.
 3. **utils/** — `errors.py`, `rate_limiter.py`, `pagination.py`, `cache.py`. Test-first for each module.
 4. **client.py** — `ReverbClient` class. Test-first.
@@ -36,88 +113,46 @@ Follow this sequence. Every step uses TDD: write a failing test, make it pass, r
 13. **prompts/templates.py** — Four prompt templates.
 14. **server.py** — Wire all tools, resources, prompts. Support `--transport stdio|sse` CLI flag.
 15. **skill/** — Write SKILL.md and all reference docs.
-16. Verify all checks pass: `poetry run ruff check .`, `poetry run ruff format --check .`, `poetry run mypy src/`, `poetry run pytest -m "not integration"`.
+16. Verify all checks pass: `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy src/`, `uv run pytest -m "not integration"`.
 
 ## pyproject.toml
 
-```toml
-[tool.poetry]
-name = "reverb-mcp-server"
-version = "0.1.0"
-description = "MCP server wrapping the Reverb.com API for musical equipment resale"
-packages = [{include = "reverb_mcp", from = "src"}]
+Configure these tool sections beyond `[project]` and `[dependency-groups]`:
 
-[tool.poetry.dependencies]
-python = ">=3.11"
-mcp = "*"
-requests = "*"
-python-dotenv = "*"
-
-[tool.poetry.group.dev.dependencies]
-mypy = "*"
-pytest = "*"
-pytest-cov = "*"
-pytest-mock = "*"
-ruff = "*"
-types-requests = "*"
-
-[tool.poetry.scripts]
-reverb-mcp = "reverb_mcp.server:main"
-
-[tool.ruff]
-target-version = "py311"
-line-length = 100
-
-[tool.ruff.lint]
-select = ["E", "W", "F", "I", "N", "UP", "B", "SIM", "TCH", "RUF"]
-
-[tool.mypy]
-python_version = "3.11"
-strict = true
-warn_return_any = true
-warn_unused_configs = true
-disallow_untyped_defs = true
-
-[tool.pytest.ini_options]
-testpaths = ["tests"]
-markers = ["integration: hits Reverb sandbox (deselect with '-m not integration')"]
-addopts = "--cov=src/reverb_mcp --cov-report=term-missing --cov-fail-under=80"
-
-[build-system]
-requires = ["poetry-core"]
-build-backend = "poetry.core.masonry.api"
-```
+- **ruff:** `target-version`, `line-length`, `lint.select`/`ignore`, `per-file-ignores` (relax rules in `tests/`), `format.quote-style`
+- **mypy:** `python_version`, `strict = true`, `warn_return_any`, `warn_unreachable`, `disallow_untyped_defs`
+- **pytest:** `testpaths = ["tests"]`, custom markers for integration tests, `addopts` with `--cov` and `--cov-fail-under`
 
 ## Tooling
 
-- Linter/formatter: `poetry run ruff check . && poetry run ruff format .` before committing
-- Type checker: `poetry run mypy --strict src/` — all code must pass
-- Tests: `poetry run pytest` — do not reduce coverage below threshold
+- Linter/formatter: `uv run ruff check . && uv run ruff format .` before committing
+- Type checker: `uv run mypy --strict src/` — all code must pass
+- Tests: `uv run pytest` — do not reduce coverage below threshold
 - Never disable ruff or mypy rules without a comment explaining why
 
 ```bash
 # Lint and format
-poetry run ruff check .
-poetry run ruff format .
+uv run ruff check .
+uv run ruff format .
 
 # Type check
-poetry run mypy src/
+uv run mypy src/
 
 # Unit tests only
-poetry run pytest -m "not integration"
+uv run pytest -m "not integration"
 
 # Integration tests (requires REVERB_API_TOKEN + REVERB_ENV=sandbox in .env)
-poetry run pytest -m integration
+uv run pytest -m integration
 
 # All checks (run before every commit)
-poetry run ruff check . && poetry run ruff format --check . && poetry run mypy src/ && poetry run pytest -m "not integration"
+uv run ruff check . && uv run ruff format --check . && uv run mypy src/ && uv run pytest -m "not integration"
 ```
 
 ## Patterns
 
-- EAFP over LBYL — prefer `try/except` over pre-condition checks
+- **EAFP over LBYL** — prefer `try/except` over pre-condition checks
 - Use `itertools` and `functools` before writing manual loops
-- Prefer generators over building intermediate lists
+- Prefer **generators** over building intermediate lists
 - Prefer `Protocol` over `ABC` for structural typing
 - Prefer `dataclasses` or `TypedDict` over plain dicts for structured data
 - Prefer `Enum` over string literals for fixed sets of values
@@ -125,6 +160,11 @@ poetry run ruff check . && poetry run ruff format --check . && poetry run mypy s
 - Raise specific exceptions — never `raise Exception(...)`
 - Define custom exceptions per domain; inherit from a project base exception
 - No `print()` for logging — use the `logging` module
+- Use `async/await` for I/O-bound operations
+- Use context managers for resource cleanup
+- Return structured data (TypedDict/dataclass) over plain dicts
+- Validate inputs early — provide clear error messages
+- Log to stderr (or use MCP Context logging) to avoid stdout pollution
 
 ## Git Workflow
 
@@ -139,7 +179,7 @@ poetry run ruff check . && poetry run ruff format --check . && poetry run mypy s
 
 - All code passes `mypy --strict`. No `# type: ignore` without a comment explaining why.
 - All code passes `ruff check` and `ruff format`.
-- Use `from __future__ import annotations` at the top of every file.
+- `from __future__ import annotations` at the top of every file.
 - Use `TypedDict` for Reverb API response shapes. Use `dataclass` for internal domain objects.
 - Use `TYPE_CHECKING` guard for imports only needed by mypy.
 - Prefer `Protocol` for interfaces consumed by tools (e.g., the HTTP client).
@@ -153,6 +193,47 @@ poetry run ruff check . && poetry run ruff format --check . && poetry run mypy s
 - Error handling: MCP tools convert API errors to user-friendly messages (401 = token expired, 429 = rate limited).
 - Environment variables: loaded via `python-dotenv`; document all vars in `.env.example`.
 - Tests: mirror source layout under `tests/`; one test file per source module.
+- Never disable ruff or mypy rules without a comment explaining why.
+
+## Config Pattern
+
+- Load `.env` via `python-dotenv` in a `config.py` module
+- Required vars: `os.environ["KEY"]` — fail fast with `KeyError` if missing
+- Optional vars: `os.getenv("KEY", "default")` — always provide a sensible default
+- Document all env vars in `.env.example`
+
+## Exception Hierarchy
+
+- Define a project base exception (e.g., `ReverbMCPError(Exception)`)
+- Derive specific exceptions: `ReverbAuthError`, `ReverbRateLimitError`, `ReverbValidationError`, `ReverbAPIError`
+- Exceptions carry a `message` and optional `details: dict`
+- Tool handlers catch these and convert to structured error responses
+
+## MCP Patterns
+
+- Use `@mcp.tool()` decorator — docstrings become tool descriptions, type hints generate schemas
+- Use `@mcp.resource()` for read-only data; URI templates (`"resource://{param}"`) for dynamic resources
+- Use `@mcp.prompt()` for prompt templates — return strings or Message lists
+- Transport: `stdio` (default, local) or `streamable-http` (remote)
+- Use MCP Context for logging, progress reporting, and notifications
+- Use lifespan management for shared resources (DB connections, HTTP sessions)
+- Tools return a structured `ToolResult` (`TypedDict` with `success`, `data`, `error`) — not raw API responses
+- Normalize HTTP errors with `match/case` on status code (401 → auth, 404 → not found, 422 → validation, 429 → rate limited, 5xx → server error)
+- Validate required params before making API calls — return error result on validation failure, never let a bad request hit the API
+
+## HTTP Client Pattern
+
+- Wrap `requests.Session` with default headers (auth, content-type, accept)
+- Expose `get`, `post`, `put`, `delete` methods taking relative paths
+- All calls go through a rate limiter (exponential backoff with jitter, retry only on 429)
+- On non-2xx, raise the appropriate project exception — let tool handlers convert to `ToolResult`
+- Return `dict[str, Any]` from `response.json()`
+
+## Common Utils
+
+- **Rate limiter:** exponential backoff (initial 1s, double each attempt, cap 60s) with jitter (`random.uniform(0, backoff * 0.5)`). Only retry 429s.
+- **Pagination:** follow HAL-style `_links.next.href` to accumulate all pages. Respect rate limiter between pages.
+- **TTL cache:** dict-based, store `(value, expiry_timestamp)` tuples. `get` returns `None` on miss or expiry. No external dependencies.
 
 ## Reverb API Reference
 
@@ -420,13 +501,12 @@ Body: instruct the model to search active and sold listings, compute price distr
 
 ## server.py
 
-- Import `mcp` SDK. Create the MCP server instance.
-- Register all tools from `tools/`. Each tool registration maps the tool name, description, input schema (as JSON Schema dict), and handler function.
-- Register all resources from `resources/`.
-- Register all prompts from `prompts/templates.py`.
-- Instantiate a single `ReverbClient` at startup, pass it to tool handlers via closure.
-- Support CLI flag `--transport` with values `stdio` (default) and `sse`.
-- Entry point: `def main() -> None:` — parse args, start server.
+- Use `FastMCP` from `mcp.server.fastmcp`. Create the server instance with `mcp = FastMCP("reverb-mcp-server", lifespan=_lifespan)`.
+- Use `@mcp.tool()` decorator — docstrings become tool descriptions, type hints generate input schemas automatically.
+- Use `@mcp.resource()` decorator for read-only resources.
+- Use `@mcp.prompt()` decorator for prompt templates — return plain strings.
+- Use an `asynccontextmanager` lifespan to instantiate `ReverbClient` at startup and share it via a module-level `_get_client()` helper.
+- Entry point: `def main() -> None:` — calls `mcp.run()` (handles stdio transport by default).
 
 ## Testing
 
@@ -434,9 +514,9 @@ Body: instruct the model to search active and sold listings, compute price distr
 
 ### TDD Workflow (red-green-refactor)
 
-1. **Red — write the test first.** Before touching any feature code, write a test for the behavior you are about to implement. Run `poetry run pytest` and confirm the new test **fails**. If it passes, the test is not testing anything new.
-2. **Green — make it pass.** Write the minimum feature code to make the failing test pass. Run `poetry run pytest` and confirm **all tests pass**.
-3. **Refactor — clean up.** Improve the code (feature or test) while keeping all tests green. Run `poetry run pytest` after every change.
+1. **Red — write the test first.** Before touching any feature code, write a test for the behavior you are about to implement. Run `uv run pytest` and confirm the new test **fails**. If it passes, the test is not testing anything new.
+2. **Green — make it pass.** Write the minimum feature code to make the failing test pass. Run `uv run pytest` and confirm **all tests pass**.
+3. **Refactor — clean up.** Improve the code (feature or test) while keeping all tests green. Run `uv run pytest` after every change.
 
 ### When to Run Tests
 
@@ -447,7 +527,7 @@ Body: instruct the model to search active and sold listings, compute price distr
 - **Before committing** — final full check, no exceptions.
 
 ```bash
-poetry run pytest
+uv run pytest
 ```
 
 ### Test Structure

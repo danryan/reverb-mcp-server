@@ -56,6 +56,7 @@ Reselling gear profitably on Reverb requires research that most sellers do manua
 ### Category-Specific Knowledge
 
 The assistant understands that different gear categories have different selling considerations:
+
 - **Synthesizers/keyboards**: firmware versions and loaded presets affect value
 - **Audio interfaces**: driver compatibility across operating systems matters to buyers
 - **Studio monitors/speakers**: weight drives shipping cost; local pickup is often better
