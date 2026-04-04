@@ -19,30 +19,50 @@ The skill file (`skill/reverb-reseller/SKILL.md`) gets a new "Arbitrage & Deal F
 
 | Name | Type | Required | Default | Notes |
 |---|---|---|---|---|
-| `query` | string | yes | -- | Search query (e.g. "Roland JX-08") |
+| `query` | string | no* | -- | Search query (e.g. "Roland JX-08"). Required if `category_uuid` not provided. |
+| `category_uuid` | string | no* | none | Browse a category feed instead of keyword search. Required if `query` not provided. If the user provides a category name rather than a UUID, call `get_categories` first to resolve it. |
 | `max_price` | string (USD) | no | none | Upper bound on active listing price |
 | `condition` | string | no | none | Filter active listings and sold comps to a specific condition (e.g. "Excellent") |
 | `min_discount_pct` | int | no | 15 | Minimum % below median sold to include in results |
 
-**Workflow:**
+*At least one of `query` or `category_uuid` must be provided. If neither is given, return an error.
 
-1. Call `search_listings(query, state=live, price_max=max_price, condition=condition)` for active listings.
-2. Call `search_sold_listings(query, condition=condition)` for recent sold prices with matching condition.
+**Two operating modes:**
+
+**Keyword mode** (`query` provided, `category_uuid` optional):
+
+1. Call `search_listings(query, state=live, price_max=max_price, condition=condition, category_uuid=category_uuid)` for active listings.
+2. Call `search_sold_listings(query, condition=condition)` once for all comps.
 3. Call `get_price_guide(query)` for the estimated range.
 4. Compute median of the last 10 sold prices. If fewer than 5 sold comps exist, note the thin market and proceed with a warning.
 5. For each active listing compute `discount_pct = (median - list_price) / median * 100`.
 6. Filter to listings where `discount_pct >= min_discount_pct`.
-7. For each candidate compute `estimated_profit = median * 0.923 - list_price` (resold at median after ~7.7% Reverb fees). This is a conservative estimate -- it assumes you pay full asking price; actual profit will be higher if you negotiate the purchase down.
+7. For each candidate compute `estimated_profit = median * 0.923 - list_price` (resold at median after ~7.7% Reverb fees). Conservative estimate -- assumes full asking price purchase.
 8. Rank by `estimated_profit` descending.
 9. Present a table: title, condition, list price, median sold, discount %, estimated profit, Reverb URL.
 10. If no listings pass the filter, report "No deals found for [query] at [min_discount_pct]% discount threshold" and suggest lowering the threshold or broadening the condition filter.
+
+**Category browse mode** (`category_uuid` provided, no `query`):
+
+1. If the user provided a category name, call `get_categories` to resolve the UUID first.
+2. Call `search_listings(category_uuid=category_uuid, state=live, sort=date, price_max=max_price, condition=condition)` to get newest listings in the category.
+3. For each listing, build a per-item sold comps query: `make + " " + model` if both fields are present, fall back to `title`.
+4. Call `search_sold_listings(per_item_query, condition=condition)` per unique make+model. Results are cached -- repeated calls for the same query are free after the first run.
+5. Compute per-item median from the last 10 sold prices. Skip items with fewer than 5 sold comps (note as "thin market -- skipped").
+6. Compute `discount_pct = (median - list_price) / median * 100` for each item.
+7. Filter to listings where `discount_pct >= min_discount_pct`.
+8. Compute `estimated_profit = median * 0.923 - list_price` per candidate.
+9. Rank by `estimated_profit` descending.
+10. Present a table: title, condition, list price, median sold, discount %, estimated profit, Reverb URL, listed date.
+11. If no listings pass the filter, report "No deals found in [category] at [min_discount_pct]% discount threshold" and suggest lowering the threshold or broadening the condition filter.
 
 **Caveats to surface:**
 
 - Profit estimate assumes purchase at full asking price -- actual profit is higher if negotiated down.
 - If `condition` is not specified, sold comps may mix conditions and skew the median.
 - High-shipping-weight items (large cabs, pianos) have lower effective profit after freight.
-- Thin sold history (< 5 comps) means the median is unreliable -- flag explicitly.
+- Thin sold history (< 5 comps) means the median is unreliable -- those items are skipped.
+- Category browse mode makes one `search_sold_listings` API call per unique make+model on first run; subsequent runs for the same models are served from cache.
 
 ---
 
