@@ -155,7 +155,7 @@ def _cheapest_in_group(
     }
 
 
-def find_deals(  # noqa: PLR0912 PLR0913
+def find_deals(  # noqa: PLR0912 PLR0913 -- composite tool with multiple grouping, fallback, and filtering branches
     client: ReverbClient,
     *,
     category_uuid: str | None = None,
@@ -278,6 +278,6 @@ def find_deals(  # noqa: PLR0912 PLR0913
             "deals": deals,
             "total_deals": len(comped_deals),
             "total_scanned": len(active_listings),
-            "skipped_thin_market": thin_market_count,
+            "thin_market_fallbacks": thin_market_count,
         }
     )
