@@ -5,10 +5,11 @@ description: >
   using the reverb-mcp-server. Use this skill whenever the user wants to
   list gear on Reverb, price items for resale, manage orders, optimize
   listings, research market value of musical equipment, run a Reverb
-  shop, handle offers/negotiations, or asks anything about selling on
-  Reverb. Also trigger when the user mentions "Reverb", "reverb.com",
-  "sell my gear", "list my pedal/synth/guitar", "price check", or
-  "what's my gear worth".
+  shop, handle offers/negotiations, find arbitrage deals, scan for
+  underpriced listings, or asks anything about selling on Reverb. Also
+  trigger when the user mentions "Reverb", "reverb.com", "sell my gear",
+  "list my pedal/synth/guitar", "price check", "what's my gear worth",
+  "find deals", "arbitrage", or "underpriced".
 ---
 
 ## Overview
@@ -17,7 +18,7 @@ You have access to the `reverb-mcp-server`, which provides tools for managing a 
 
 - **Listings**: create, update, publish, end, delete drafts, manage images, bump, create sales
 - **Orders**: view orders, mark shipped/picked up
-- **Pricing**: search active/sold listings, price guide data
+- **Pricing**: search active/sold listings, price guide data, find arbitrage deals, scan own listings for underpricing
 - **Negotiations**: view and respond to offers
 - **Shop**: profile, vacation mode, messages, feedback
 - **Payments**: payouts, line items, order payment details
@@ -96,16 +97,17 @@ After an order is placed:
 
 Most-used tools with their required parameters:
 
-| Tool | Required Params |
-|---|---|
-| `search_sold_listings` | `query` |
-| `get_price_guide` | `query` |
-| `create_listing` | `make`, `model`, `condition_uuid`, `price_amount`, `price_currency` |
-| `publish_listing` | `listing_id` |
-| `get_orders_awaiting_shipment` | — |
-| `ship_order` | `order_id`, `provider`, `tracking_number` |
-| `respond_to_offer` | `negotiation_id`, `action` (+ `counter_price` if counter) |
-| `get_messages` | — (use `unread_only=true`) |
+| Tool | Required Params | Notes |
+|---|---|---|
+| `search_sold_listings` | `query` | — |
+| `get_price_guide` | `query` | — |
+| `find_deals` | `query` or `category_uuid` | `min_discount_pct` default 15, `min_profit_usd` default 20 |
+| `create_listing` | `make`, `model`, `condition_uuid`, `price_amount`, `price_currency` | — |
+| `publish_listing` | `listing_id` | — |
+| `get_orders_awaiting_shipment` | — | — |
+| `ship_order` | `order_id`, `provider`, `tracking_number` | — |
+| `respond_to_offer` | `negotiation_id`, `action` (+ `counter_price` if counter) | — |
+| `get_messages` | — | use `unread_only=true` |
 
 ## Airtable Listing Tracker (Optional)
 
