@@ -48,7 +48,7 @@ async def _lifespan(server: FastMCP) -> AsyncIterator[None]:  # noqa: ARG001
     _client = None
 
 
-mcp = FastMCP("reverb-mcp-server", lifespan=_lifespan)
+mcp = FastMCP("reverb", lifespan=_lifespan)
 
 
 # Reference Tools
