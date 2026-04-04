@@ -17,8 +17,7 @@ def require_sandbox_token() -> None:
     """Fail hard if REVERB_API_TOKEN is not set."""
     if not os.environ.get("REVERB_API_TOKEN"):
         raise RuntimeError(
-            "REVERB_API_TOKEN must be set to run integration tests. "
-            "Set it in .env or export it before running pytest."
+            "REVERB_API_TOKEN must be set to run integration tests. Set it in .env or export it before running pytest."
         )
 
 
@@ -48,7 +47,7 @@ def known_listing_id() -> str:
         price_currency="USD",
     )
     assert result["success"], f"Failed to create fixture listing: {result['error']}"
-    listing_id = str(result["data"]["listing"]["id"])
+    listing_id = str(result["data"]["id"])
     yield listing_id
     # delete_draft returns ToolResult and never raises - check result instead of catching exceptions
     cleanup = listings.delete_draft(client, listing_id=int(listing_id))

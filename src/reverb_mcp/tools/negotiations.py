@@ -68,7 +68,7 @@ def respond_to_offer(
         payload["counter_price"] = counter_price
 
     try:
-        response = client.post(
+        client.post(
             f"/my/negotiations/{negotiation_id}/{action}",
             json_body=payload,
         )
@@ -76,4 +76,4 @@ def respond_to_offer(
         logger.exception("respond_to_offer failed")
         return error_result("api_error", str(exc))
 
-    return success_result(response)
+    return success_result({"negotiation_id": negotiation_id, "action": action})

@@ -70,7 +70,7 @@ warn_unreachable = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = ["integration: hits Reverb sandbox (deselect with '-m not integration')"]
-addopts = "--cov=src/reverb_mcp --cov-report=term-missing"
+addopts = "--cov=src/reverb_mcp --cov-report=term-missing --cov-fail-under=80"
 asyncio_mode = "auto"
 
 [build-system]

@@ -97,6 +97,8 @@ class TestUpdateListing:
             price_currency="USD",
         )
         assert result["success"] is True
+        assert result["data"]["id"] == 12345
+        assert result["data"]["title"] == "Roland Juno-106 Analog Synthesizer 1984"
 
     def test_missing_listing_id(self, mock_client) -> None:
         from reverb_mcp.tools.listings import update_listing
@@ -123,6 +125,8 @@ class TestPublishListing:
 
         result = publish_listing(mock_client, listing_id=12345)
         assert result["success"] is True
+        assert result["data"]["listing_id"] == 12345
+        assert result["data"]["published"] is True
         payload = mock_client.put.call_args[1]["json_body"]
         assert payload["publish"] == "true"
 
@@ -143,6 +147,8 @@ class TestEndListing:
 
         result = end_listing(mock_client, listing_id=12345, reason="not_sold")
         assert result["success"] is True
+        assert result["data"]["listing_id"] == 12345
+        assert result["data"]["ended"] is True
 
     def test_invalid_reason(self, mock_client) -> None:
         from reverb_mcp.tools.listings import end_listing
@@ -256,6 +262,8 @@ class TestBumpListing:
 
         result = bump_listing(mock_client, listing_id=12345)
         assert result["success"] is True
+        assert result["data"]["listing_id"] == 12345
+        assert result["data"]["bumped"] is True
 
     def test_missing_listing_id(self, mock_client: MagicMock) -> None:
         from reverb_mcp.tools.listings import bump_listing
@@ -306,6 +314,8 @@ class TestUpdateListingImages:
             photos=["https://example.com/img1.jpg", "https://example.com/img2.jpg"],
         )
         assert result["success"] is True
+        assert result["data"]["listing_id"] == 12345
+        assert result["data"]["updated"] is True
         payload = mock_client.put.call_args[1]["json_body"]
         assert payload["photos"] == ["https://example.com/img1.jpg", "https://example.com/img2.jpg"]
 
@@ -364,6 +374,8 @@ class TestCreateSale:
 
         result = create_sale(mock_client, listing_id=12345, percentage=10)
         assert result["success"] is True
+        assert result["data"]["listing_id"] == 12345
+        assert result["data"]["created"] is True
         payload = mock_client.post.call_args[1]["json_body"]
         assert payload["percentage"] == 10
 
@@ -374,6 +386,8 @@ class TestCreateSale:
 
         result = create_sale(mock_client, listing_id=12345, sale_price="999.00")
         assert result["success"] is True
+        assert result["data"]["listing_id"] == 12345
+        assert result["data"]["created"] is True
         payload = mock_client.post.call_args[1]["json_body"]
         assert payload["sale_price"] == "999.00"
 
@@ -411,6 +425,9 @@ class TestSendDirectOffer:
             price_currency="USD",
         )
         assert result["success"] is True
+        assert result["data"]["listing_id"] == 12345
+        assert result["data"]["price_amount"] == "1200.00"
+        assert result["data"]["offered"] is True
         mock_client.get.assert_called_once_with("/listings/12345")
         payload = mock_client.post.call_args[1]["json_body"]
         assert payload["price"] == {"amount": "1200.00", "currency": "USD"}
@@ -431,6 +448,7 @@ class TestSendDirectOffer:
             shipping_amount="15.00",
         )
         assert result["success"] is True
+        assert result["data"]["offered"] is True
         payload = mock_client.post.call_args[1]["json_body"]
         assert payload["shipping_price"] == {"amount": "15.00", "currency": "USD"}
 

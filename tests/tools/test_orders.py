@@ -68,6 +68,8 @@ class TestGetOrder:
 
         result = get_order(mock_client, order_id="98765")
         assert result["success"] is True
+        assert result["data"]["order_number"] == "ORD-98765"
+        assert result["data"]["status"] == "paid"
 
     def test_missing_order_id(self, mock_client) -> None:
         from reverb_mcp.tools.orders import get_order
@@ -91,6 +93,10 @@ class TestShipOrder:
             tracking_number="1Z999AA10123456784",
         )
         assert result["success"] is True
+        assert result["data"]["order_id"] == "98765"
+        assert result["data"]["provider"] == "UPS"
+        assert result["data"]["tracking_number"] == "1Z999AA10123456784"
+        assert result["data"]["shipped"] is True
 
     def test_missing_required_params(self, mock_client) -> None:
         from reverb_mcp.tools.orders import ship_order
@@ -132,6 +138,8 @@ class TestMarkPickedUp:
 
         result = mark_picked_up(mock_client, order_id="98765")
         assert result["success"] is True
+        assert result["data"]["order_id"] == "98765"
+        assert result["data"]["picked_up"] is True
 
     def test_missing_order_id(self, mock_client) -> None:
         from reverb_mcp.tools.orders import mark_picked_up

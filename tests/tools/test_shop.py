@@ -27,6 +27,7 @@ class TestVacationMode:
 
         result = enable_vacation_mode(mock_client)
         assert result["success"] is True
+        assert result["data"]["vacation"] is True
         mock_client.post.assert_called_once_with("/shop/vacation")
 
     def test_disable(self, mock_client) -> None:
@@ -35,6 +36,7 @@ class TestVacationMode:
 
         result = disable_vacation_mode(mock_client)
         assert result["success"] is True
+        assert result["data"]["vacation"] is False
         mock_client.delete.assert_called_once_with("/shop/vacation")
 
     def test_get_status(self, mock_client) -> None:
@@ -43,6 +45,7 @@ class TestVacationMode:
 
         result = get_vacation_status(mock_client)
         assert result["success"] is True
+        assert "vacation" in result["data"]
 
 
 class TestMessages:
@@ -67,6 +70,8 @@ class TestMessages:
 
         result = reply_to_message(mock_client, conversation_id=1, body="Thanks!")
         assert result["success"] is True
+        assert result["data"]["conversation_id"] == 1
+        assert result["data"]["sent"] is True
 
     def test_reply_missing_body(self, mock_client) -> None:
         from reverb_mcp.tools.shop import reply_to_message
@@ -80,24 +85,28 @@ class TestMessages:
 
         result = mark_message_read(mock_client, conversation_id=1)
         assert result["success"] is True
+        assert result["data"]["conversation_id"] == 1
+        assert result["data"]["read"] is True
         payload = mock_client.put.call_args[1]["json_body"]
         assert payload["read"] is True
 
 
 class TestFeedback:
     def test_get_feedback_received(self, mock_client) -> None:
-        mock_client.get.return_value = {"feedback": [{"id": 1}], "_links": {}}
+        mock_client.get.return_value = {"feedbacks": [{"id": 1}], "_links": {}}
         from reverb_mcp.tools.shop import get_feedback_received
 
         result = get_feedback_received(mock_client)
         assert result["success"] is True
+        assert len(result["data"]["feedbacks"]) == 1
 
     def test_get_feedback_sent(self, mock_client) -> None:
-        mock_client.get.return_value = {"feedback": [{"id": 2}], "_links": {}}
+        mock_client.get.return_value = {"feedbacks": [{"id": 2}], "_links": {}}
         from reverb_mcp.tools.shop import get_feedback_sent
 
         result = get_feedback_sent(mock_client)
         assert result["success"] is True
+        assert len(result["data"]["feedbacks"]) == 1
 
     def test_leave_feedback(self, mock_client) -> None:
         mock_client.post.return_value = {"id": 5}
@@ -105,6 +114,9 @@ class TestFeedback:
 
         result = leave_feedback(mock_client, order_id="123", rating=5, message="Great buyer!")
         assert result["success"] is True
+        assert result["data"]["order_id"] == "123"
+        assert result["data"]["rating"] == 5
+        assert result["data"]["submitted"] is True
 
     def test_leave_feedback_invalid_rating(self, mock_client) -> None:
         from reverb_mcp.tools.shop import leave_feedback

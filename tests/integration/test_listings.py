@@ -19,9 +19,7 @@ async def test_find_my_listings_live_filter(mcp_client: object) -> None:
     data = json.loads(content[0].text)
     assert data["success"] is True
     for listing in data["data"]["listings"]:
-        assert listing["state"]["slug"] == "live", (
-            f"Non-live listing returned with state=live filter: {listing}"
-        )
+        assert listing["state"]["slug"] == "live", f"Non-live listing returned with state=live filter: {listing}"
 
 
 @pytest.mark.integration
@@ -33,9 +31,7 @@ async def test_find_my_listings_draft_filter(mcp_client: object, known_listing_i
     data = json.loads(content[0].text)
     assert data["success"] is True
     for listing in data["data"]["listings"]:
-        assert listing["state"]["slug"] == "draft", (
-            f"Non-draft listing returned with state=draft filter: {listing}"
-        )
+        assert listing["state"]["slug"] == "draft", f"Non-draft listing returned with state=draft filter: {listing}"
 
 
 @pytest.mark.integration
