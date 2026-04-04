@@ -1,6 +1,9 @@
 from __future__ import annotations
 
-from unittest.mock import patch
+import json
+from unittest.mock import MagicMock, patch
+
+import reverb_mcp.server as server_module
 
 
 class TestServerCreation:
@@ -39,3 +42,83 @@ class TestServerCreation:
 
             main()
             mock_mcp.run.assert_called_once()
+
+
+class TestToolHandlers:
+    """Verify server handler functions call through to tool modules and return JSON."""
+
+    def test_get_categories_calls_through(self) -> None:
+        mock_result = {"success": True, "data": {"categories": []}, "error": None}
+        with (
+            patch("reverb_mcp.server._get_client", return_value=MagicMock()),
+            patch("reverb_mcp.server.reference.get_categories", return_value=mock_result) as mock_fn,
+        ):
+            result = server_module.get_categories()
+            assert json.loads(result)["success"] is True
+            mock_fn.assert_called_once()
+
+    def test_search_listings_calls_through(self) -> None:
+        mock_result = {"success": True, "data": {"listings": [], "total": 0}, "error": None}
+        with (
+            patch("reverb_mcp.server._get_client", return_value=MagicMock()),
+            patch("reverb_mcp.server.pricing.search_listings", return_value=mock_result) as mock_fn,
+        ):
+            result = server_module.search_listings(query="test")
+            assert json.loads(result)["success"] is True
+            mock_fn.assert_called_once()
+
+    def test_create_listing_calls_through(self) -> None:
+        mock_result = {"success": True, "data": {"id": 1}, "error": None}
+        with (
+            patch("reverb_mcp.server._get_client", return_value=MagicMock()),
+            patch("reverb_mcp.server.listings.create_listing", return_value=mock_result) as mock_fn,
+        ):
+            result = server_module.create_listing(
+                make="Roland",
+                model="Juno-106",
+                condition_uuid="abc",
+                price_amount="100",
+                price_currency="USD",
+            )
+            assert json.loads(result)["success"] is True
+            mock_fn.assert_called_once()
+
+    def test_get_orders_calls_through(self) -> None:
+        mock_result = {"success": True, "data": {"orders": []}, "error": None}
+        with (
+            patch("reverb_mcp.server._get_client", return_value=MagicMock()),
+            patch("reverb_mcp.server.orders.get_orders", return_value=mock_result) as mock_fn,
+        ):
+            result = server_module.get_orders()
+            assert json.loads(result)["success"] is True
+            mock_fn.assert_called_once()
+
+    def test_get_negotiations_calls_through(self) -> None:
+        mock_result = {"success": True, "data": {"negotiations": []}, "error": None}
+        with (
+            patch("reverb_mcp.server._get_client", return_value=MagicMock()),
+            patch("reverb_mcp.server.negotiations.get_negotiations", return_value=mock_result) as mock_fn,
+        ):
+            result = server_module.get_negotiations()
+            assert json.loads(result)["success"] is True
+            mock_fn.assert_called_once()
+
+    def test_get_shop_calls_through(self) -> None:
+        mock_result = {"success": True, "data": {"id": 1}, "error": None}
+        with (
+            patch("reverb_mcp.server._get_client", return_value=MagicMock()),
+            patch("reverb_mcp.server.shop.get_shop", return_value=mock_result) as mock_fn,
+        ):
+            result = server_module.get_shop()
+            assert json.loads(result)["success"] is True
+            mock_fn.assert_called_once()
+
+    def test_get_payouts_calls_through(self) -> None:
+        mock_result = {"success": True, "data": {"payouts": []}, "error": None}
+        with (
+            patch("reverb_mcp.server._get_client", return_value=MagicMock()),
+            patch("reverb_mcp.server.payments.get_payouts", return_value=mock_result) as mock_fn,
+        ):
+            result = server_module.get_payouts()
+            assert json.loads(result)["success"] is True
+            mock_fn.assert_called_once()
