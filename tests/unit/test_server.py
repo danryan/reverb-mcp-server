@@ -133,3 +133,18 @@ class TestToolHandlers:
             result = server_module.get_payouts()
             assert json.loads(result)["success"] is True
             mock_fn.assert_called_once()
+
+    def test_update_listing_has_explicit_params(self) -> None:
+        import inspect
+        sig = inspect.signature(server_module.update_listing)
+        # Must have explicit optional params, not **kwargs
+        assert "price_amount" in sig.parameters
+        assert "description" in sig.parameters
+        assert "condition_uuid" in sig.parameters
+
+    def test_search_sold_listings_accepts_filters(self) -> None:
+        import inspect
+        sig = inspect.signature(server_module.search_sold_listings)
+        assert "category_uuid" in sig.parameters
+        assert "price_min" in sig.parameters
+        assert "make" in sig.parameters
