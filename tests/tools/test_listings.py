@@ -104,6 +104,14 @@ class TestUpdateListing:
         result = update_listing(mock_client, listing_id=0)
         assert result["success"] is False
 
+    def test_api_error(self, mock_client: MagicMock) -> None:
+        from reverb_mcp.exceptions import ReverbMCPError
+        from reverb_mcp.tools.listings import update_listing
+
+        mock_client.put.side_effect = ReverbMCPError("Error")
+        result = update_listing(mock_client, listing_id=12345, price_amount="999.00", price_currency="USD")
+        assert result["success"] is False
+
 
 class TestPublishListing:
     """Tests for publish_listing tool."""
@@ -247,6 +255,21 @@ class TestBumpListing:
         result = bump_listing(mock_client, listing_id=12345)
         assert result["success"] is True
 
+    def test_missing_listing_id(self, mock_client: MagicMock) -> None:
+        from reverb_mcp.tools.listings import bump_listing
+
+        result = bump_listing(mock_client, listing_id=0)
+        assert result["success"] is False
+        assert "listing_id" in result["error"]["message"].lower()
+
+    def test_api_error(self, mock_client: MagicMock) -> None:
+        from reverb_mcp.exceptions import ReverbMCPError
+        from reverb_mcp.tools.listings import bump_listing
+
+        mock_client.post.side_effect = ReverbMCPError("Error")
+        result = bump_listing(mock_client, listing_id=12345)
+        assert result["success"] is False
+
 
 class TestDeleteListingImage:
     """Tests for delete_listing_image tool."""
@@ -264,4 +287,105 @@ class TestDeleteListingImage:
         from reverb_mcp.tools.listings import delete_listing_image
 
         result = delete_listing_image(mock_client, listing_id=0, image_id=99)
+        assert result["success"] is False
+
+
+class TestUpdateListingImages:
+    """Tests for update_listing_images tool."""
+
+    def test_success(self, mock_client: MagicMock) -> None:
+        mock_client.put.return_value = {"id": 12345}
+
+        from reverb_mcp.tools.listings import update_listing_images
+
+        result = update_listing_images(
+            mock_client,
+            listing_id=12345,
+            photos=["https://example.com/img1.jpg", "https://example.com/img2.jpg"],
+        )
+        assert result["success"] is True
+        payload = mock_client.put.call_args[1]["json_body"]
+        assert payload["photos"] == ["https://example.com/img1.jpg", "https://example.com/img2.jpg"]
+
+    def test_override_position_in_payload(self, mock_client: MagicMock) -> None:
+        mock_client.put.return_value = {"id": 12345}
+
+        from reverb_mcp.tools.listings import update_listing_images
+
+        update_listing_images(
+            mock_client,
+            listing_id=12345,
+            photos=["https://example.com/img1.jpg"],
+            photo_upload_method="override_position",
+        )
+        payload = mock_client.put.call_args[1]["json_body"]
+        assert payload["photo_upload_method"] == "override_position"
+
+    def test_missing_listing_id(self, mock_client: MagicMock) -> None:
+        from reverb_mcp.tools.listings import update_listing_images
+
+        result = update_listing_images(
+            mock_client,
+            listing_id=0,
+            photos=["https://example.com/img1.jpg"],
+        )
+        assert result["success"] is False
+        assert "listing_id" in result["error"]["message"].lower()
+
+    def test_empty_photos(self, mock_client: MagicMock) -> None:
+        from reverb_mcp.tools.listings import update_listing_images
+
+        result = update_listing_images(mock_client, listing_id=12345, photos=[])
+        assert result["success"] is False
+        assert "photos" in result["error"]["message"].lower()
+
+    def test_api_error(self, mock_client: MagicMock) -> None:
+        from reverb_mcp.exceptions import ReverbMCPError
+        from reverb_mcp.tools.listings import update_listing_images
+
+        mock_client.put.side_effect = ReverbMCPError("Error")
+        result = update_listing_images(
+            mock_client,
+            listing_id=12345,
+            photos=["https://example.com/img1.jpg"],
+        )
+        assert result["success"] is False
+
+
+class TestCreateSale:
+    """Tests for create_sale tool."""
+
+    def test_success_with_percentage(self, mock_client: MagicMock) -> None:
+        mock_client.post.return_value = {"id": 99}
+
+        from reverb_mcp.tools.listings import create_sale
+
+        result = create_sale(mock_client, listing_id=12345, percentage=10)
+        assert result["success"] is True
+        payload = mock_client.post.call_args[1]["json_body"]
+        assert payload["percentage"] == 10
+
+    def test_success_with_sale_price(self, mock_client: MagicMock) -> None:
+        mock_client.post.return_value = {"id": 99}
+
+        from reverb_mcp.tools.listings import create_sale
+
+        result = create_sale(mock_client, listing_id=12345, sale_price="999.00")
+        assert result["success"] is True
+        payload = mock_client.post.call_args[1]["json_body"]
+        assert payload["sale_price"] == "999.00"
+
+    def test_missing_listing_id(self, mock_client: MagicMock) -> None:
+        from reverb_mcp.tools.listings import create_sale
+
+        result = create_sale(mock_client, listing_id=0)
+        assert result["success"] is False
+        assert "listing_id" in result["error"]["message"].lower()
+
+    def test_api_error(self, mock_client: MagicMock) -> None:
+        from reverb_mcp.exceptions import ReverbMCPError
+        from reverb_mcp.tools.listings import create_sale
+
+        mock_client.post.side_effect = ReverbMCPError("Error")
+        result = create_sale(mock_client, listing_id=12345, percentage=10)
         assert result["success"] is False
