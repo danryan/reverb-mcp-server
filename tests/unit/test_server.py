@@ -13,7 +13,7 @@ class TestServerCreation:
         from reverb_mcp.server import mcp
 
         assert mcp is not None
-        assert mcp.name == "reverb-mcp-server"
+        assert mcp.name == "reverb"
 
     def test_tools_registered(self) -> None:
         from reverb_mcp.server import mcp
