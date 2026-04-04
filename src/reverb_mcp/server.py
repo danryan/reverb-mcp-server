@@ -632,6 +632,27 @@ def competitive_analysis(make: str, model: str) -> str:
     return get_prompt_body("competitive_analysis", {"make": make, "model": model})
 
 
+@mcp.prompt()
+def find_arbitrage_deals(
+    query: str = "",
+    category_uuid: str = "",
+    max_price: str = "",
+    condition: str = "",
+    min_discount_pct: str = "15",
+) -> str:
+    """Find underpriced listings by comparing active prices to recent sold medians."""
+    return get_prompt_body(
+        "find_arbitrage_deals",
+        {
+            "query": query,
+            "category_uuid": category_uuid,
+            "max_price": max_price,
+            "condition": condition,
+            "min_discount_pct": min_discount_pct,
+        },
+    )
+
+
 # Entry Point
 
 
