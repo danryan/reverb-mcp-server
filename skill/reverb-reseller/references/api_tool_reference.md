@@ -26,7 +26,16 @@
 | `get_price_guide` | GET | `/comparison_shopping` | `query` | — |
 | `find_deals` | — | (composite) | `query` or `category_uuid` | `max_price`, `condition`, `min_discount_pct` (default 15), `min_profit_usd` (default 20) |
 
-`find_deals` is a composite tool -- it fetches active listings, runs price guide lookups per make+model, and returns items priced below market median ranked by estimated profit. At least one of `query` or `category_uuid` is required.
+`find_deals` is a composite tool that fetches active listings, runs price guide lookups per make+model, and returns a unified `deals` list. At least one of `query` or `category_uuid` is required.
+
+### `find_deals` response shape
+
+Each entry in `deals` has a `no_comps` flag:
+
+- `no_comps: false` - price guide data was available. Entry includes `market_price`, `discount_pct`, `est_profit_usd`, `competition_count`. Sorted by estimated profit descending.
+- `no_comps: true` - no price guide median found (thin market). Entry includes `id`, `title`, `make`, `model`, `condition`, `list_price`, and `no_comps: true`; `market_price`, `discount_pct`, and `est_profit_usd` are `null`. These are the cheapest available listing per make+model, sorted by price ascending, appended after comped deals.
+
+Response also includes `total_deals` (comped entries only), `total_scanned`, and `thin_market_fallbacks` (count of listings that fell back to no-comps mode).
 
 ## Orders
 

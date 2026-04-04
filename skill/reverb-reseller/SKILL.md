@@ -160,10 +160,16 @@ Use when you want to buy underpriced gear and resell at market. Two modes:
 - **Keyword mode**: provide `query` (e.g. "Roland JX-08"). Runs one shared sold comps search, fast.
 - **Category browse mode**: provide `category_uuid` (or category name; it resolves automatically). Scans newest listings in the category, per-item sold comps.
 
+Results come back in a single `deals` list. Each entry has a `no_comps` flag:
+
+- `no_comps: false` - compared against a price guide median. Has `market_price`, `discount_pct`, `est_profit_usd`. Sorted by profit.
+- `no_comps: true` - no price guide median available (thin market). Shows the cheapest active listing for that model. `market_price`, `discount_pct`, `est_profit_usd` are null. Sorted by price after the comped deals.
+
 Tips:
 
 - Always pass `condition=` when you know the condition tier. Mixed-condition comps skew the median.
 - Default threshold is 15% below median sold. Lower it to 10% for more results, raise to 20%+ for only clear deals.
+- `no_comps: true` entries are not arbitrage-qualified - use them as a price floor reference, then verify with `search_sold_listings`.
 - Read `references/arbitrage.md` for fee math, thin market handling, and when to skip a deal.
 
 ### `scan_my_listings_for_underpricing`

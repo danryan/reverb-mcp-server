@@ -19,12 +19,19 @@ Note: apply to mixed-condition medians to estimate value at a specific condition
 
 ## Handling Thin Markets
 
-A thin market has fewer than 5 sold comps; the median is unreliable. Steps:
+`find_deals` automatically falls back when no price guide median is available for a make+model. Instead of skipping those listings, it returns the cheapest active listing for that model with `no_comps: true` and null market fields.
 
-1. Widen the query.
-2. Remove condition filter and apply a multiplier.
-3. Call `get_price_guide`.
-4. Skip if still thin.
+When you see `no_comps: true` entries:
+
+- No sold history to compare against - the price shown is simply the lowest asking price currently listed.
+- You can still act on them: cross-reference manually with `search_sold_listings` or `get_price_guide` to get more context.
+- If you want only arbitrage-qualified results, filter to `no_comps: false` entries.
+
+If you need better comps for a thin-market item:
+
+1. Widen the query (drop model variant, search make only).
+2. Remove condition filter and apply a multiplier from the table below.
+3. Call `get_price_guide` directly with a broader query.
 
 ## When to Skip a Deal
 
