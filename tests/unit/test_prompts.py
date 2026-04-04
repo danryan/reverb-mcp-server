@@ -139,3 +139,14 @@ class TestFindArbitrageDeals:
         body = get_prompt_body("find_arbitrage_deals", {})
         assert "error" in body.lower()
         assert "query" in body.lower() or "category_uuid" in body.lower()
+
+    def test_both_query_and_category_mode_body(self) -> None:
+        from reverb_mcp.prompts.templates import get_prompt_body
+
+        body = get_prompt_body(
+            "find_arbitrage_deals",
+            {"query": "Roland JX-08", "category_uuid": "Synthesizers"},
+        )
+        assert "Roland JX-08" in body
+        assert "Synthesizers" in body
+        assert "get_categories" in body

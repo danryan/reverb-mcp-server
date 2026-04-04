@@ -634,6 +634,7 @@ def competitive_analysis(make: str, model: str) -> str:
 
 @mcp.prompt()
 def find_arbitrage_deals(
+    *,
     query: str = "",
     category_uuid: str = "",
     max_price: str = "",
