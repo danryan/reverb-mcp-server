@@ -41,7 +41,7 @@ _cached = make_cached(_cache, ttl_seconds=config.SEARCH_CACHE_TTL_MINUTES * 60)
 def search_listings(  # noqa: PLR0913
     client: ReverbClient,
     *,
-    query: str,
+    query: str | None = None,
     category_uuid: str | None = None,
     condition: str | None = None,
     price_min: str | None = None,
@@ -54,14 +54,14 @@ def search_listings(  # noqa: PLR0913
     per_page: int | None = None,
 ) -> ToolResult:
     """Search Reverb listings with optional filters. Fetches all pages up to SEARCH_MAX_RESULTS."""
-    if not query:
-        return error_result("validation_error", "Query is required.")
+    if not query and not category_uuid:
+        return error_result("validation_error", "Either query or category_uuid is required.")
 
     params: dict[str, Any] = {
-        "query": query,
         "per_page": per_page if per_page is not None else _DEFAULT_PER_PAGE,
     }
     optional: dict[str, Any] = {
+        "query": query,
         "category_uuid": category_uuid,
         "condition": condition,
         "price_min": price_min,

@@ -83,7 +83,7 @@ def get_currencies() -> str:
 
 @mcp.tool()
 def search_listings(  # noqa: PLR0913
-    query: str,
+    query: str | None = None,
     *,
     category_uuid: str | None = None,
     condition: str | None = None,
