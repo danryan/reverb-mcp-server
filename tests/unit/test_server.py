@@ -32,9 +32,9 @@ class TestServerCreation:
         from reverb_mcp.server import mcp
 
         tools = mcp._tool_manager.list_tools()
-        # 4 reference + 3 pricing + 11 listings + 5 orders
-        # + 2 negotiations + 10 shop + 3 payments = 38
-        assert len(tools) == 38
+        # 4 reference + 3 pricing + 12 listings + 5 orders
+        # + 2 negotiations + 10 shop + 3 payments = 39
+        assert len(tools) == 39
 
     def test_main_calls_run(self) -> None:
         with patch("reverb_mcp.server.mcp") as mock_mcp:
@@ -150,3 +150,17 @@ class TestToolHandlers:
         assert "category_uuid" in sig.parameters
         assert "price_min" in sig.parameters
         assert "make" in sig.parameters
+
+    def test_send_direct_offer_calls_through(self) -> None:
+        mock_result = {"success": True, "data": {"id": 999}, "error": None}
+        with (
+            patch("reverb_mcp.server._get_client", return_value=MagicMock()),
+            patch("reverb_mcp.server.listings.send_direct_offer", return_value=mock_result) as mock_fn,
+        ):
+            result = server_module.send_direct_offer(
+                listing_id=12345,
+                price_amount="1200.00",
+                price_currency="USD",
+            )
+            assert json.loads(result)["success"] is True
+            mock_fn.assert_called_once()

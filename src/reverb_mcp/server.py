@@ -343,6 +343,26 @@ def create_sale(
     )
 
 
+@mcp.tool()
+def send_direct_offer(
+    listing_id: int,
+    price_amount: str,
+    price_currency: str,
+    *,
+    shipping_amount: str | None = None,
+) -> str:
+    """Send a seller-initiated direct offer to a potential buyer."""
+    return json.dumps(
+        listings.send_direct_offer(
+            _get_client(),
+            listing_id=listing_id,
+            price_amount=price_amount,
+            price_currency=price_currency,
+            shipping_amount=shipping_amount,
+        )
+    )
+
+
 # Order Tools
 
 

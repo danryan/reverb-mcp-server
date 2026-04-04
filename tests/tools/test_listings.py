@@ -391,3 +391,86 @@ class TestCreateSale:
         mock_client.post.side_effect = ReverbMCPError("Error")
         result = create_sale(mock_client, listing_id=12345, percentage=10)
         assert result["success"] is False
+
+
+class TestSendDirectOffer:
+    """Tests for send_direct_offer tool."""
+
+    def test_success(self, mock_client: MagicMock, listing_response: dict[str, Any]) -> None:
+        offer_url = "https://api.reverb.com/api/my/offers/direct"
+        listing_with_links = {**listing_response, "_links": {"make_offer": {"href": offer_url}}}
+        mock_client.get.return_value = listing_with_links
+        mock_client.post.return_value = {"id": 999, "status": "pending"}
+
+        from reverb_mcp.tools.listings import send_direct_offer
+
+        result = send_direct_offer(
+            mock_client,
+            listing_id=12345,
+            price_amount="1200.00",
+            price_currency="USD",
+        )
+        assert result["success"] is True
+        mock_client.get.assert_called_once_with("/listings/12345")
+        payload = mock_client.post.call_args[1]["json_body"]
+        assert payload["price"] == {"amount": "1200.00", "currency": "USD"}
+
+    def test_with_shipping(self, mock_client: MagicMock, listing_response: dict[str, Any]) -> None:
+        offer_url = "https://api.reverb.com/api/my/offers/direct"
+        listing_with_links = {**listing_response, "_links": {"make_offer": {"href": offer_url}}}
+        mock_client.get.return_value = listing_with_links
+        mock_client.post.return_value = {"id": 999}
+
+        from reverb_mcp.tools.listings import send_direct_offer
+
+        result = send_direct_offer(
+            mock_client,
+            listing_id=12345,
+            price_amount="1200.00",
+            price_currency="USD",
+            shipping_amount="15.00",
+        )
+        assert result["success"] is True
+        payload = mock_client.post.call_args[1]["json_body"]
+        assert payload["shipping_price"] == {"amount": "15.00", "currency": "USD"}
+
+    def test_missing_listing_id(self, mock_client: MagicMock) -> None:
+        from reverb_mcp.tools.listings import send_direct_offer
+
+        result = send_direct_offer(mock_client, listing_id=0, price_amount="100.00", price_currency="USD")
+        assert result["success"] is False
+        assert "listing_id" in result["error"]["message"].lower()
+
+    def test_missing_price(self, mock_client: MagicMock) -> None:
+        from reverb_mcp.tools.listings import send_direct_offer
+
+        result = send_direct_offer(mock_client, listing_id=12345, price_amount="", price_currency="USD")
+        assert result["success"] is False
+        assert "price_amount" in result["error"]["message"].lower()
+
+    def test_no_make_offer_link(self, mock_client: MagicMock, listing_response: dict[str, Any]) -> None:
+        mock_client.get.return_value = {**listing_response, "_links": {}}
+
+        from reverb_mcp.tools.listings import send_direct_offer
+
+        result = send_direct_offer(mock_client, listing_id=12345, price_amount="100.00", price_currency="USD")
+        assert result["success"] is False
+        assert "make_offer" in result["error"]["message"].lower()
+
+    def test_api_error_on_get(self, mock_client: MagicMock) -> None:
+        from reverb_mcp.exceptions import ReverbMCPError
+        from reverb_mcp.tools.listings import send_direct_offer
+
+        mock_client.get.side_effect = ReverbMCPError("Error")
+        result = send_direct_offer(mock_client, listing_id=12345, price_amount="100.00", price_currency="USD")
+        assert result["success"] is False
+
+    def test_api_error_on_post(self, mock_client: MagicMock, listing_response: dict[str, Any]) -> None:
+        from reverb_mcp.exceptions import ReverbMCPError
+        from reverb_mcp.tools.listings import send_direct_offer
+
+        offer_url = "https://api.reverb.com/api/my/offers/direct"
+        mock_client.get.return_value = {**listing_response, "_links": {"make_offer": {"href": offer_url}}}
+        mock_client.post.side_effect = ReverbMCPError("Error")
+        result = send_direct_offer(mock_client, listing_id=12345, price_amount="100.00", price_currency="USD")
+        assert result["success"] is False

@@ -314,6 +314,54 @@ def create_sale(
     return success_result(response)
 
 
+def send_direct_offer(  # noqa: PLR0911
+    client: ReverbClient,
+    *,
+    listing_id: int,
+    price_amount: str,
+    price_currency: str,
+    shipping_amount: str | None = None,
+) -> ToolResult:
+    """Send a direct offer to a potential buyer for a listing.
+
+    Fetches the listing to retrieve the make_offer HAL link, then POSTs
+    the offer payload to that URL.
+    """
+    if not listing_id:
+        return error_result("validation_error", "listing_id is required.")
+    if not price_amount:
+        return error_result("validation_error", "price_amount is required.")
+    if not price_currency:
+        return error_result("validation_error", "price_currency is required.")
+
+    try:
+        listing = client.get(f"/listings/{listing_id}")
+    except ReverbMCPError as exc:
+        logger.exception("send_direct_offer: failed to fetch listing")
+        return error_result("api_error", str(exc))
+
+    offer_href: str | None = listing.get("_links", {}).get("make_offer", {}).get("href")
+    if not offer_href:
+        return error_result(
+            "validation_error",
+            "Listing does not have a make_offer link. Direct offers may not be available for this listing.",
+        )
+
+    payload: dict[str, Any] = {
+        "price": {"amount": price_amount, "currency": price_currency},
+    }
+    if shipping_amount is not None:
+        payload["shipping_price"] = {"amount": shipping_amount, "currency": price_currency}
+
+    try:
+        response = client.post(offer_href, json_body=payload)
+    except ReverbMCPError as exc:
+        logger.exception("send_direct_offer: failed to submit offer")
+        return error_result("api_error", str(exc))
+
+    return success_result(response)
+
+
 def _build_listing_payload(**kwargs: Any) -> dict[str, Any]:  # noqa: ANN401
     """Build the API payload with proper nesting per Reverb API spec."""
     payload: dict[str, Any] = {}
