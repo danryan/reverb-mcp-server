@@ -654,6 +654,19 @@ def find_arbitrage_deals(
     )
 
 
+@mcp.prompt()
+def scan_my_listings_for_underpricing(
+    *,
+    category: str = "",
+    min_gap_pct: str = "10",
+) -> str:
+    """Scan active listings and flag any priced below the current market median."""
+    return get_prompt_body(
+        "scan_my_listings_for_underpricing",
+        {"category": category, "min_gap_pct": min_gap_pct},
+    )
+
+
 # Entry Point
 
 

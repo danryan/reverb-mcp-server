@@ -74,6 +74,25 @@ def list_all_prompts() -> list[Prompt]:
                 ),
             ],
         ),
+        Prompt(
+            name="scan_my_listings_for_underpricing",
+            description=(
+                "Scan your active listings and flag any priced below the current market median, "
+                "with a suggested reprice."
+            ),
+            arguments=[
+                PromptArgument(
+                    name="category",
+                    description="Filter scan to a category by name (case-insensitive)",
+                    required=False,
+                ),
+                PromptArgument(
+                    name="min_gap_pct",
+                    description="Flag listings priced more than this % below median sold (default: 10)",
+                    required=False,
+                ),
+            ],
+        ),
     ]
 
 
@@ -91,6 +110,8 @@ def get_prompt_body(name: str, arguments: dict[str, str] | None = None) -> str:
             return _competitive_analysis_body(args)
         case "find_arbitrage_deals":
             return _find_arbitrage_deals_body(args)
+        case "scan_my_listings_for_underpricing":
+            return _scan_my_listings_for_underpricing_body(args)
         case _:
             msg = f"Unknown prompt: {name}"
             raise ValueError(msg)
@@ -245,3 +266,38 @@ Fetch steps:
 Output table columns: Title | Condition | List Price | Median Sold | Discount % | Est. Profit | Listed | URL
 Build URLs as: https://reverb.com/item/{{slug}}
 Listed = the listed_at or published_at field from the listing."""
+
+
+def _scan_my_listings_for_underpricing_body(args: dict[str, str]) -> str:
+    """Return the scan_my_listings_for_underpricing prompt body as a plain string."""
+    category = args.get("category", "")
+    min_gap_pct = args.get("min_gap_pct", "10")
+
+    category_note = (
+        f' Filter the results to listings whose category name matches "{category}" (case-insensitive).'
+        if category
+        else ""
+    )
+
+    return f"""Scan my active Reverb listings and flag any priced below the current market median.
+
+Follow these steps:
+
+1. Call `find_my_listings` with state="live" to fetch all active listings.{category_note}
+2. For each listing, build the sold comps query: use make + " " + model if both fields are non-blank; fall back to title.
+3. For each unique comps query, call `search_sold_listings` with that query.
+   Results are cached -- only unique make+model combinations hit the API on first run.
+4. Compute median sold price from the last 10 results per query.
+   Skip listings with fewer than 3 sold comps -- note each as "insufficient data".
+5. For each listing with a valid median compute: gap_pct = (median - list_price) / median * 100
+6. Flag listings where gap_pct >= {min_gap_pct}.
+7. For each flagged listing compute: suggested_price = median * 0.95
+8. Compute days_on_market = today - published_at (fall back to created_at if published_at is absent).
+9. Present flagged listings as a table: Title | Current Price | Median Sold | Gap % | Suggested Price | Days on Market
+10. If no listings are flagged, report: "All active listings appear to be priced at or above market."
+    Include a summary: total scanned, skipped for insufficient data.
+
+After the table, include this note:
+"Listings live more than 30 days that are already near market price may have a demand problem -- \
+review condition accuracy, description quality, and photos before repricing."
+"""
