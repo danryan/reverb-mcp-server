@@ -416,3 +416,85 @@ class TestFindDeals:
 
         _, guide_kwargs = mock_guide.call_args
         assert "condition" not in guide_kwargs
+
+    def test_thin_market_cheapest_listing_included(self, mock_client: MagicMock, mocker: MockerFixture) -> None:
+        """Thin-market items must appear in cheapest_listings, not silently dropped."""
+        active = [self._listing(1, "Obscure", "Module", "300.00")]
+        no_data = {"success": True, "data": {"estimated_value": None}, "error": None}
+
+        mocker.patch("reverb_mcp.tools.pricing.search_listings", return_value=self._ok(active))
+        mocker.patch("reverb_mcp.tools.pricing.get_price_guide", return_value=no_data)
+
+        from reverb_mcp.tools.pricing import find_deals
+
+        result = find_deals(mock_client, query="Obscure Module")
+
+        assert result["success"] is True
+        assert result["data"]["cheapest_listings"] == [
+            {
+                "id": 1,
+                "title": "Obscure Module",
+                "make": "Obscure",
+                "model": "Module",
+                "condition": "Excellent",
+                "list_price": 300.0,
+            }
+        ]
+
+    def test_cheapest_listings_one_per_make_model(self, mock_client: MagicMock, mocker: MockerFixture) -> None:
+        """Multiple thin-market listings for the same make+model yield only the cheapest one."""
+        active = [
+            self._listing(1, "Obscure", "Module", "300.00"),
+            self._listing(2, "Obscure", "Module", "250.00"),
+            self._listing(3, "Obscure", "Module", "280.00"),
+        ]
+        no_data = {"success": True, "data": {"estimated_value": None}, "error": None}
+
+        mocker.patch("reverb_mcp.tools.pricing.search_listings", return_value=self._ok(active))
+        mocker.patch("reverb_mcp.tools.pricing.get_price_guide", return_value=no_data)
+
+        from reverb_mcp.tools.pricing import find_deals
+
+        result = find_deals(mock_client, query="Obscure Module")
+
+        assert result["success"] is True
+        cheapest = result["data"]["cheapest_listings"]
+        assert len(cheapest) == 1
+        assert cheapest[0]["list_price"] == 250.0
+        assert cheapest[0]["id"] == 2
+
+    def test_cheapest_listings_sorted_by_price(self, mock_client: MagicMock, mocker: MockerFixture) -> None:
+        """cheapest_listings across different make+models are sorted by price ascending."""
+        active = [
+            self._listing(1, "Alpha", "One", "200.00"),
+            self._listing(2, "Beta", "Two", "100.00"),
+            self._listing(3, "Gamma", "Three", "150.00"),
+        ]
+        no_data = {"success": True, "data": {"estimated_value": None}, "error": None}
+
+        mocker.patch("reverb_mcp.tools.pricing.search_listings", return_value=self._ok(active))
+        mocker.patch("reverb_mcp.tools.pricing.get_price_guide", return_value=no_data)
+
+        from reverb_mcp.tools.pricing import find_deals
+
+        result = find_deals(mock_client, query="stuff")
+
+        cheapest = result["data"]["cheapest_listings"]
+        prices = [c["list_price"] for c in cheapest]
+        assert prices == sorted(prices)
+
+    def test_cheapest_listings_empty_when_all_have_price_guide(
+        self, mock_client: MagicMock, mocker: MockerFixture
+    ) -> None:
+        """cheapest_listings is empty when all items have price guide data."""
+        active = [self._listing(1, "Make Noise", "Morphagene", "350.00")]
+
+        mocker.patch("reverb_mcp.tools.pricing.search_listings", return_value=self._ok(active))
+        mocker.patch("reverb_mcp.tools.pricing.get_price_guide", return_value=self._price_guide("460.00"))
+
+        from reverb_mcp.tools.pricing import find_deals
+
+        result = find_deals(mock_client, category_uuid="uuid")
+
+        assert result["success"] is True
+        assert result["data"]["cheapest_listings"] == []

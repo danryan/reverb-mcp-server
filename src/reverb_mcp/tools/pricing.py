@@ -123,7 +123,35 @@ def get_price_guide(client: ReverbClient, *, query: str) -> ToolResult:
     return success_result(response)
 
 
-def find_deals(  # noqa: PLR0913
+def _cheapest_in_group(
+    group: list[dict[str, Any]],
+    make: str,
+    model: str,
+) -> dict[str, Any] | None:
+    """Return a summary of the cheapest listing in group, or None if no valid prices."""
+    best: dict[str, Any] | None = None
+    best_price = float("inf")
+    for listing in group:
+        try:
+            price = float(listing["price"]["amount"])
+        except (KeyError, ValueError, TypeError):
+            continue
+        if price > 0 and price < best_price:
+            best_price = price
+            best = listing
+    if best is None:
+        return None
+    return {
+        "id": best.get("id"),
+        "title": best.get("title", ""),
+        "make": make,
+        "model": model,
+        "condition": best.get("condition", {}).get("display_name", ""),
+        "list_price": best_price,
+    }
+
+
+def find_deals(  # noqa: PLR0912 PLR0913
     client: ReverbClient,
     *,
     category_uuid: str | None = None,
@@ -179,6 +207,7 @@ def find_deals(  # noqa: PLR0913
         groups.setdefault((make, model), []).append(listing)
 
     deals: list[dict[str, Any]] = []
+    cheapest_listings: list[dict[str, Any]] = []
     thin_market_count = 0
 
     for (make, model), group in groups.items():
@@ -191,12 +220,18 @@ def find_deals(  # noqa: PLR0913
         price_med_raw = estimated.get("price_med", {}).get("amount") if estimated else None
         if not price_med_raw:
             thin_market_count += len(group)
-            logger.debug("No price guide data for %s %s", make, model)
+            logger.debug("No price guide data for %s %s — including cheapest listing", make, model)
+            cheapest = _cheapest_in_group(group, make, model)
+            if cheapest is not None:
+                cheapest_listings.append(cheapest)
             continue
 
         market_price = float(price_med_raw)
         if market_price <= 0:
             thin_market_count += len(group)
+            cheapest = _cheapest_in_group(group, make, model)
+            if cheapest is not None:
+                cheapest_listings.append(cheapest)
             continue
 
         competition_count = len(group)
@@ -230,10 +265,12 @@ def find_deals(  # noqa: PLR0913
                 )
 
     deals.sort(key=lambda d: d["est_profit_usd"], reverse=True)
+    cheapest_listings.sort(key=lambda d: d["list_price"])
 
     return success_result(
         {
             "deals": deals,
+            "cheapest_listings": cheapest_listings,
             "total_deals": len(deals),
             "total_scanned": len(active_listings),
             "skipped_thin_market": thin_market_count,
