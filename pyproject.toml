@@ -23,6 +23,7 @@ reverb-mcp = "reverb_mcp.server:main"
 dev = [
     "mypy",
     "pytest",
+    "pytest-asyncio>=1.3.0",
     "pytest-cov",
     "pytest-mock",
     "ruff",
@@ -70,6 +71,7 @@ warn_unreachable = true
 testpaths = ["tests"]
 markers = ["integration: hits Reverb sandbox (deselect with '-m not integration')"]
 addopts = "--cov=src/reverb_mcp --cov-report=term-missing --cov-fail-under=80"
+asyncio_mode = "auto"
 
 [build-system]
 requires = ["hatchling"]
