@@ -21,7 +21,7 @@ No other runtime dependencies. Do not add `httpx`, `aiohttp`, `pydantic`, or any
 
 Initialize with `uv init --lib reverb-mcp-server` to get the `src/` layout. Then add the test tree manually.
 
-```
+```text
 reverb-mcp-server/
 ├── pyproject.toml
 ├── uv.lock
@@ -68,6 +68,7 @@ reverb-mcp-server/
 ```
 
 Key points:
+
 - Use `--lib` flag — plain `uv init` creates a flat layout without `src/`
 - Every directory with `.py` files needs an `__init__.py`
 - Package name uses underscores (`reverb_mcp`), project name uses hyphens (`reverb-mcp-server`)
@@ -478,7 +479,7 @@ Expose as read-only MCP resources via `resources/list` and `resources/read`:
 
 ## MCP Prompts
 
-Register four prompts via `prompts/list`:
+Register six prompts via `prompts/list`:
 
 ### `price_my_item`
 
@@ -499,6 +500,16 @@ Body: instruct the model to call `get_orders_awaiting_shipment`, `get_negotiatio
 
 Arguments: `make` (required), `model` (required).
 Body: instruct the model to search active and sold listings, compute price distribution, count active competitors, note average days-on-market, and produce a positioning recommendation.
+
+### `find_arbitrage_deals`
+
+Arguments: `query` (string, optional), `category_uuid` (string, optional), `max_price` (string, optional), `condition` (string, optional), `min_discount_pct` (string, optional, default "15").
+Body: instruct the model to call `find_deals` with the provided filters, then present results ranked by estimated profit. At least one of `query` or `category_uuid` is required.
+
+### `scan_my_listings_for_underpricing`
+
+Arguments: `category` (string, optional), `min_gap_pct` (string, optional, default "10").
+Body: instruct the model to call `find_my_listings` (state=live), run sold comps per unique make+model, flag any listing priced more than `min_gap_pct`% below median sold, and suggest a reprice for each flagged item.
 
 ## server.py
 

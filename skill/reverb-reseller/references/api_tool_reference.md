@@ -15,6 +15,7 @@
 | `delete_listing_image` | DELETE | `/listings/{listing_id}/images/{image_id}` | `listing_id`, `image_id` | — |
 | `bump_listing` | POST | `/my/listings/{listing_id}/bump` | `listing_id` | — |
 | `create_sale` | POST | `/my/listings/{listing_id}/sales` | `listing_id` | `percentage`, `sale_price` |
+| `send_direct_offer` | POST | from listing `_links` | `listing_id`, `price` | `shipping` |
 
 ## Pricing
 
