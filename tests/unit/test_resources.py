@@ -72,3 +72,19 @@ class TestReadReferenceResources:
 
         with pytest.raises(ValueError, match="Unknown resource"):
             read_resource("reverb://unknown/thing", mock_client)
+
+
+class TestReadResourceUnknownHandler:
+    """Covers the defensive case _ branch in read_resource."""
+
+    def test_unknown_handler_raises(self, mock_client: MagicMock) -> None:
+        from unittest.mock import patch
+
+        from reverb_mcp.resources.provider import read_resource
+
+        patched_handlers = {
+            "reverb://shop/profile": "bogus_handler",
+        }
+        patch_target = "reverb_mcp.resources.provider._RESOURCE_HANDLERS"
+        with patch(patch_target, patched_handlers), pytest.raises(ValueError, match="Unknown resource handler"):
+            read_resource("reverb://shop/profile", mock_client)
