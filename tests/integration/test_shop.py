@@ -52,6 +52,7 @@ async def test_get_feedback_received_returns_list(mcp_client: object) -> None:
     content, _ = await mcp_client.call_tool("get_feedback_received", {})
     data = json.loads(content[0].text)
     assert data["success"] is True
+    # TODO: assert on specific key (e.g. data["data"]["feedback"]) once verified against sandbox
     assert any(isinstance(v, list) for v in data["data"].values()), (
         f"Expected at least one list field in feedback response: {data['data']}"
     )
@@ -62,6 +63,7 @@ async def test_get_feedback_sent_returns_list(mcp_client: object) -> None:
     content, _ = await mcp_client.call_tool("get_feedback_sent", {})
     data = json.loads(content[0].text)
     assert data["success"] is True
+    # TODO: assert on specific key (e.g. data["data"]["feedback"]) once verified against sandbox
     assert any(isinstance(v, list) for v in data["data"].values()), (
         f"Expected at least one list field in feedback response: {data['data']}"
     )

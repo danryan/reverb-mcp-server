@@ -79,7 +79,10 @@ async def test_find_deals_discount_threshold(mcp_client: object) -> None:
     )
     data = json.loads(content[0].text)
     assert data["success"] is True
-    for deal in data["data"]["deals"]:
+    deals = data["data"]["deals"]
+    if not deals:
+        pytest.skip("No deals found on sandbox - cannot verify discount/profit invariants")
+    for deal in deals:
         assert deal["discount_pct"] >= 15, (
             f"Deal below discount threshold: {deal['title']} discount={deal['discount_pct']}%"
         )
@@ -95,7 +98,10 @@ async def test_find_deals_max_price_filter(mcp_client: object) -> None:
     )
     data = json.loads(content[0].text)
     assert data["success"] is True
-    for deal in data["data"]["deals"]:
+    deals = data["data"]["deals"]
+    if not deals:
+        pytest.skip("No deals found on sandbox - cannot verify max_price filter")
+    for deal in deals:
         assert deal["list_price"] <= 500, (
             f"Deal price {deal['list_price']} exceeds max_price=500: {deal['title']}"
         )

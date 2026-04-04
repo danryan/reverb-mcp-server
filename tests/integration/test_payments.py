@@ -38,6 +38,7 @@ async def test_get_payout_line_items_returns_list(
     )
     data = json.loads(content[0].text)
     assert data["success"] is True
+    # TODO: assert on specific key (e.g. data["data"]["line_items"]) once verified against sandbox
     assert any(isinstance(v, list) for v in data["data"].values()), (
         f"Expected at least one list in line_items response: {data['data']}"
     )
@@ -52,6 +53,7 @@ async def test_get_order_payments_returns_list(
     )
     data = json.loads(content[0].text)
     assert data["success"] is True
+    # TODO: assert on specific key once verified against sandbox
     assert any(isinstance(v, list) for v in data["data"].values()), (
         f"Expected at least one list in order_payments response: {data['data']}"
     )
