@@ -21,7 +21,12 @@ def require_sandbox_token() -> None:
 
 @pytest.fixture
 def mcp_client() -> object:
-    """Patch module-level _client with a real ReverbClient for each test."""
+    """Patch module-level _client with a real ReverbClient for each test.
+
+    Mutates server module state directly. Safe because integration tests run
+    sequentially and the fixture teardown resets _client to None immediately
+    after each test.
+    """
     server_module._client = ReverbClient()
     yield server_module.mcp
     server_module._client = None
@@ -42,7 +47,11 @@ def known_listing_id() -> str:
     assert result["success"], f"Failed to create fixture listing: {result['error']}"
     listing_id = str(result["data"]["id"])
     yield listing_id
-    listings.delete_draft(client, listing_id=listing_id)
+    try:
+        listings.delete_draft(client, listing_id=listing_id)
+    except Exception:
+        import logging
+        logging.getLogger(__name__).warning("Failed to delete fixture listing %s during teardown", listing_id)
 
 
 @pytest.fixture
