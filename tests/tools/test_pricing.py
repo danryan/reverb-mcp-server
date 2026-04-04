@@ -40,6 +40,24 @@ class TestSearchListings:
         assert result["error"] is not None
         assert "query" in result["error"].get("message", "").lower()
 
+    def test_category_uuid_without_query(
+        self, mock_client: MagicMock, search_listings_response: dict[str, Any]
+    ) -> None:
+        mock_client.get.return_value = search_listings_response
+
+        from reverb_mcp.tools.pricing import search_listings
+
+        result = search_listings(mock_client, category_uuid="abc-123")
+        assert result["success"] is True
+        assert "listings" in result["data"]
+
+    def test_no_args_returns_error(self, mock_client: MagicMock) -> None:
+        from reverb_mcp.tools.pricing import search_listings
+
+        result = search_listings(mock_client)
+        assert result["success"] is False
+        assert result["error"] is not None
+
     def test_no_page_param(self) -> None:
         """search_listings no longer accepts a page param - uses paginate_all."""
         import inspect

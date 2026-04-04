@@ -145,6 +145,33 @@ Single table called "Listings" with these fields:
 - After a sale: update Status to Sold and populate Sold Date.
 - Category is not returned by the listing list endpoint — populate it with a separate `get_listing` call per item, or fill it in manually.
 
+## Arbitrage & Deal Finding
+
+Two prompts are available for identifying pricing opportunities:
+
+### `find_arbitrage_deals`
+
+Use when you want to buy underpriced gear and resell at market. Two modes:
+
+- **Keyword mode**: provide `query` (e.g. "Roland JX-08"). Runs one shared sold comps search, fast.
+- **Category browse mode**: provide `category_uuid` (or category name; it resolves automatically). Scans newest listings in the category, per-item sold comps.
+
+Tips:
+
+- Always pass `condition=` when you know the condition tier. Mixed-condition comps skew the median.
+- Default threshold is 15% below median sold. Lower it to 10% for more results, raise to 20%+ for only clear deals.
+- Read `references/arbitrage.md` for fee math, thin market handling, and when to skip a deal.
+
+### `scan_my_listings_for_underpricing`
+
+Use when you want to audit your own active listings. Flags listings priced more than `min_gap_pct`% (default 10%) below the median sold price, with a suggested reprice.
+
+Tips:
+
+- Use `category=` to scope the scan when you have many listings to reduce first-run API call volume.
+- A listing flagged that has been live > 30 days may have a demand problem (condition, photos, description) rather than a pricing problem.
+- Profit estimates are pre-shipping-label. Adjust for heavy items manually.
+
 ## Pitfalls
 
 Encode these into every interaction:

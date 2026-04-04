@@ -83,7 +83,7 @@ def get_currencies() -> str:
 
 @mcp.tool()
 def search_listings(  # noqa: PLR0913
-    query: str,
+    query: str | None = None,
     *,
     category_uuid: str | None = None,
     condition: str | None = None,
@@ -630,6 +630,41 @@ def daily_seller_dashboard() -> str:
 def competitive_analysis(make: str, model: str) -> str:
     """Analyze active and sold listings to produce a market positioning recommendation."""
     return get_prompt_body("competitive_analysis", {"make": make, "model": model})
+
+
+@mcp.prompt()
+def find_arbitrage_deals(
+    *,
+    query: str = "",
+    category_uuid: str = "",
+    max_price: str = "",
+    condition: str = "",
+    min_discount_pct: str = "15",
+) -> str:
+    """Find underpriced listings by comparing active prices to recent sold medians."""
+    return get_prompt_body(
+        "find_arbitrage_deals",
+        {
+            "query": query,
+            "category_uuid": category_uuid,
+            "max_price": max_price,
+            "condition": condition,
+            "min_discount_pct": min_discount_pct,
+        },
+    )
+
+
+@mcp.prompt()
+def scan_my_listings_for_underpricing(
+    *,
+    category: str = "",
+    min_gap_pct: str = "10",
+) -> str:
+    """Scan active listings and flag any priced below the current market median."""
+    return get_prompt_body(
+        "scan_my_listings_for_underpricing",
+        {"category": category, "min_gap_pct": min_gap_pct},
+    )
 
 
 # Entry Point
