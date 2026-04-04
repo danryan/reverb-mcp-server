@@ -17,19 +17,21 @@ logger = logging.getLogger(__name__)
 
 _DEFAULT_PER_PAGE = 50
 
-_LISTING_FIELDS: frozenset[str] = frozenset({
-    "id",
-    "title",
-    "make",
-    "model",
-    "condition",
-    "price",
-    "inventory",
-    "state",
-    "created_at",
-    "published_at",
-    "slug",
-})
+_LISTING_FIELDS: frozenset[str] = frozenset(
+    {
+        "id",
+        "title",
+        "make",
+        "model",
+        "condition",
+        "price",
+        "inventory",
+        "state",
+        "created_at",
+        "published_at",
+        "slug",
+    }
+)
 
 _cache = TTLCache()
 _cached = make_cached(_cache, ttl_seconds=config.SEARCH_CACHE_TTL_MINUTES * 60)

@@ -17,20 +17,22 @@ logger = logging.getLogger(__name__)
 
 _VALID_END_REASONS = {"not_sold", "reverb_sale"}
 _DEFAULT_PER_PAGE = 50
-_LISTING_FIELDS: frozenset[str] = frozenset({
-    "id",
-    "title",
-    "make",
-    "model",
-    "condition",
-    "price",
-    "inventory",
-    "state",
-    "created_at",
-    "published_at",
-    "slug",
-    "sku",
-})
+_LISTING_FIELDS: frozenset[str] = frozenset(
+    {
+        "id",
+        "title",
+        "make",
+        "model",
+        "condition",
+        "price",
+        "inventory",
+        "state",
+        "created_at",
+        "published_at",
+        "slug",
+        "sku",
+    }
+)
 
 _cache = TTLCache()
 _cached = make_cached(_cache, ttl_seconds=config.MY_LISTINGS_CACHE_TTL_MINUTES * 60)
