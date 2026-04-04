@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import os
 
 import pytest
@@ -7,6 +8,8 @@ import pytest
 import reverb_mcp.server as server_module
 from reverb_mcp.client import ReverbClient
 from reverb_mcp.tools import listings
+
+_logger = logging.getLogger(__name__)
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -47,11 +50,10 @@ def known_listing_id() -> str:
     assert result["success"], f"Failed to create fixture listing: {result['error']}"
     listing_id = str(result["data"]["id"])
     yield listing_id
-    try:
-        listings.delete_draft(client, listing_id=listing_id)
-    except Exception:
-        import logging
-        logging.getLogger(__name__).warning("Failed to delete fixture listing %s during teardown", listing_id)
+    # delete_draft returns ToolResult and never raises - check result instead of catching exceptions
+    cleanup = listings.delete_draft(client, listing_id=int(listing_id))
+    if not cleanup["success"]:
+        _logger.warning("Failed to delete fixture listing %s during teardown: %s", listing_id, cleanup.get("error"))
 
 
 @pytest.fixture

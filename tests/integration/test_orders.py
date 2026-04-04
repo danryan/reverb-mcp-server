@@ -22,6 +22,7 @@ async def test_get_orders_updated_start_date_filter(mcp_client: object) -> None:
     data = json.loads(content[0].text)
     assert data["success"] is True
     for order in data["data"]["orders"]:
+        # ISO8601 strings sort lexicographically - valid as long as Reverb returns UTC timestamps
         assert order["updated_at"] >= start_date, (
             f"Order updated_at {order['updated_at']} is before filter date {start_date}"
         )
