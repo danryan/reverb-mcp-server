@@ -37,7 +37,7 @@ class TTLCache:
 
 def _make_key(
     fn_name: str,
-    args: tuple[Any, ...],  # noqa: ARG001 — positional args are always the client; skip them
+    args: tuple[Any, ...],  # noqa: ARG001 - positional args are always the client; skip them
     kwargs: dict[str, Any],
     *,
     exclude_keys: frozenset[str] = frozenset({"per_page"}),
