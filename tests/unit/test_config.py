@@ -56,15 +56,11 @@ class TestConfig:
             import reverb_mcp.config as config_mod
 
             reload(config_mod)
-            assert config_mod.RATE_LIMIT_RPS == 2
-            assert config_mod.CACHE_TTL_HOURS == 24
             assert config_mod.LOG_LEVEL == "info"
 
-    def test_custom_values(self) -> None:
+    def test_custom_log_level(self) -> None:
         env = {
             "REVERB_API_TOKEN": "tok",
-            "RATE_LIMIT_RPS": "5",
-            "CACHE_TTL_HOURS": "48",
             "LOG_LEVEL": "debug",
         }
         with patch.dict("os.environ", env, clear=True):
@@ -73,8 +69,6 @@ class TestConfig:
             import reverb_mcp.config as config_mod
 
             reload(config_mod)
-            assert config_mod.RATE_LIMIT_RPS == 5
-            assert config_mod.CACHE_TTL_HOURS == 48
             assert config_mod.LOG_LEVEL == "debug"
 
     def test_search_cache_defaults(self) -> None:
