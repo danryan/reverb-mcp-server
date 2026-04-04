@@ -448,6 +448,13 @@ class TestSendDirectOffer:
         assert result["success"] is False
         assert "price_amount" in result["error"]["message"].lower()
 
+    def test_missing_currency(self, mock_client: MagicMock) -> None:
+        from reverb_mcp.tools.listings import send_direct_offer
+
+        result = send_direct_offer(mock_client, listing_id=12345, price_amount="100.00", price_currency="")
+        assert result["success"] is False
+        assert "price_currency" in result["error"]["message"].lower()
+
     def test_no_make_offer_link(self, mock_client: MagicMock, listing_response: dict[str, Any]) -> None:
         mock_client.get.return_value = {**listing_response, "_links": {}}
 

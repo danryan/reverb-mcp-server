@@ -99,7 +99,7 @@ uv run mcp install server.py      # install to Claude Desktop
 Follow this sequence. Every step uses TDD: write a failing test, make it pass, refactor, then move on.
 
 1. **Scaffold** — `uv init --lib`, `pyproject.toml`, directory tree, `.env.example`, all `__init__.py` files. Run `uv sync`.
-2. **config.py** — Load `.env` via `python-dotenv`. Export `REVERB_API_TOKEN`, `REVERB_ENV`, `BASE_URL`, `RATE_LIMIT_RPS`, `CACHE_TTL_HOURS`, `LOG_LEVEL`.
+2. **config.py** — Load `.env` via `python-dotenv`. Export `REVERB_API_TOKEN`, `REVERB_ENV`, `BASE_URL`, `SEARCH_CACHE_TTL_MINUTES`, `MY_LISTINGS_CACHE_TTL_MINUTES`, `SEARCH_MAX_RESULTS`, `LOG_LEVEL`.
 3. **utils/** — `errors.py`, `rate_limiter.py`, `pagination.py`, `cache.py`. Test-first for each module.
 4. **client.py** — `ReverbClient` class. Test-first.
 5. **tools/reference.py** — Categories, conditions, regions, currencies. Test-first.
