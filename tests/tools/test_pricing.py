@@ -40,15 +40,6 @@ class TestSearchListings:
         assert result["error"] is not None
         assert "query" in result["error"].get("message", "").lower()
 
-    def test_missing_query_updated_message(self, mock_client: MagicMock) -> None:
-        from reverb_mcp.tools.pricing import search_listings
-
-        result = search_listings(mock_client, query="")
-        assert result["success"] is False
-        assert result["error"] is not None
-        msg = result["error"].get("message", "").lower()
-        assert "query" in msg or "category_uuid" in msg
-
     def test_category_uuid_without_query(self, mock_client: MagicMock, search_listings_response: dict[str, Any]) -> None:
         mock_client.get.return_value = search_listings_response
 
