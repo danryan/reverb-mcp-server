@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Any
 
 from reverb_mcp import config
 from reverb_mcp.exceptions import ReverbMCPError
+from reverb_mcp.utils import slim_listing
 from reverb_mcp.utils.cache import TTLCache, make_cached
 from reverb_mcp.utils.errors import ToolResult, error_result, success_result
 from reverb_mcp.utils.pagination import paginate_all
@@ -16,7 +17,7 @@ logger = logging.getLogger(__name__)
 
 _DEFAULT_PER_PAGE = 50
 
-_LISTING_FIELDS = {
+_LISTING_FIELDS: frozenset[str] = frozenset({
     "id",
     "title",
     "make",
@@ -28,14 +29,10 @@ _LISTING_FIELDS = {
     "created_at",
     "published_at",
     "slug",
-}
+})
 
 _cache = TTLCache()
 _cached = make_cached(_cache, ttl_seconds=config.SEARCH_CACHE_TTL_MINUTES * 60)
-
-
-def _slim_listing(listing: dict[str, Any]) -> dict[str, Any]:
-    return {k: v for k, v in listing.items() if k in _LISTING_FIELDS}
 
 
 @_cached
@@ -89,7 +86,7 @@ def search_listings(  # noqa: PLR0913
 
     return success_result(
         {
-            "listings": [_slim_listing(listing) for listing in items],
+            "listings": [slim_listing(listing, _LISTING_FIELDS) for listing in items],
             "total": len(items),
         }
     )
