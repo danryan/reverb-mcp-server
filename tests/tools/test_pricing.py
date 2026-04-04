@@ -257,7 +257,7 @@ class TestFindDeals:
         assert deals[0]["market_price"] is None
         assert deals[0]["discount_pct"] is None
         assert deals[0]["est_profit_usd"] is None
-        assert result["data"]["skipped_thin_market"] == 1
+        assert result["data"]["thin_market_fallbacks"] == 1
 
     def test_no_deals_above_threshold(self, mock_client: MagicMock, mocker: MockerFixture) -> None:
         active = [self._listing(1, "Make Noise", "Maths", "255.00")]
@@ -385,7 +385,7 @@ class TestFindDeals:
         assert result["data"]["deals"][0]["make"] == "Mutable Instruments"
 
     def test_result_metadata_fields(self, mock_client: MagicMock, mocker: MockerFixture) -> None:
-        """total_scanned, total_deals, and skipped_thin_market are present and accurate."""
+        """total_scanned, total_deals, and thin_market_fallbacks are present and accurate."""
         active = [
             self._listing(1, "Make Noise", "Morphagene", "300.00"),
             self._listing(2, "Obscure", "Module", "100.00"),
@@ -406,7 +406,7 @@ class TestFindDeals:
         data = result["data"]
         assert data["total_scanned"] == 2
         assert data["total_deals"] == 1  # only comped deals count
-        assert data["skipped_thin_market"] == 1
+        assert data["thin_market_fallbacks"] == 1
         # thin-market item still appears in deals with no_comps=True
         no_comps = [d for d in data["deals"] if d["no_comps"]]
         assert len(no_comps) == 1
@@ -500,6 +500,8 @@ class TestFindDeals:
         no_data = {"success": True, "data": {"estimated_value": None}, "error": None}
 
         mocker.patch("reverb_mcp.tools.pricing.search_listings", return_value=self._ok(active))
+        # side_effect order matches dict insertion order of groups (Python 3.7+):
+        # Make Noise is inserted first, Obscure second.
         mocker.patch(
             "reverb_mcp.tools.pricing.get_price_guide",
             side_effect=[self._price_guide("460.00"), no_data],
