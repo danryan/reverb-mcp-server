@@ -43,6 +43,17 @@ class TestServerCreation:
             main()
             mock_mcp.run.assert_called_once()
 
+    def test_main_configures_logging(self) -> None:
+        with (
+            patch("reverb_mcp.server.mcp") as mock_mcp,
+            patch("reverb_mcp.server._configure_logging") as mock_log,
+        ):
+            from reverb_mcp.server import main
+
+            main()
+            mock_log.assert_called_once()
+            mock_mcp.run.assert_called_once()
+
 
 class TestToolHandlers:
     """Verify server handler functions call through to tool modules and return JSON."""

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+import sys
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING, Any
 
@@ -10,6 +11,7 @@ if TYPE_CHECKING:
 
 from mcp.server.fastmcp import FastMCP
 
+from reverb_mcp import config
 from reverb_mcp.client import ReverbClient
 from reverb_mcp.prompts.templates import get_prompt_body
 from reverb_mcp.resources.provider import read_resource
@@ -543,6 +545,23 @@ def competitive_analysis(make: str, model: str) -> str:
 # Entry Point
 
 
+def _configure_logging() -> None:
+    """Configure stdlib logging for the MCP server.
+
+    All output goes to stderr to avoid polluting the stdio JSON-RPC stream.
+    Level is controlled by the LOG_LEVEL environment variable (default: info).
+    """
+    level_name = config.LOG_LEVEL.upper()
+    level = getattr(logging, level_name, logging.INFO)
+    logging.basicConfig(
+        level=level,
+        stream=sys.stderr,
+        format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
+        datefmt="%Y-%m-%dT%H:%M:%S",
+    )
+
+
 def main() -> None:
     """CLI entry point for the MCP server."""
+    _configure_logging()
     mcp.run()
