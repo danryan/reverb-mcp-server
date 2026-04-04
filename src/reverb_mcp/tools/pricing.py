@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import logging
-import statistics
 from typing import TYPE_CHECKING, Any
 
 from reverb_mcp import config
@@ -107,8 +106,6 @@ def search_sold_listings(
 
 
 _FEE_RATE = 0.923  # 5% selling + 2.7% payment processing
-_MIN_COMPS = 5
-_MAX_COMPS_FOR_MEDIAN = 10
 
 
 @_cached
@@ -135,23 +132,21 @@ def find_deals(  # noqa: PLR0913
     condition: str | None = None,
     min_discount_pct: int = 15,
     min_profit_usd: float = 20.0,
-    min_comps: int = _MIN_COMPS,
 ) -> ToolResult:
-    """Find underpriced listings by comparing active prices to recent sold medians.
+    """Find underpriced listings by comparing active prices to Reverb's price guide.
 
-    Scans active listings in a category or keyword search, fetches sold comps
-    per unique make+model, and returns items priced significantly below market
-    median, ranked by estimated profit after fees.
+    Scans active listings in a category or keyword search, fetches the Reverb price
+    guide (backed by real sold-price data) per unique make+model, and returns items
+    priced below the market median, ranked by estimated profit after fees.
 
     Args:
         client: Reverb API client.
         category_uuid: Category UUID to scan. At least one of query or category_uuid required.
         query: Keyword search term. At least one of query or category_uuid required.
         max_price: Upper price limit in USD (e.g. "500").
-        condition: Filter by condition slug (e.g. "excellent").
-        min_discount_pct: Minimum % below median sold to include (default 15).
+        condition: Filter active listings by condition slug (e.g. "excellent").
+        min_discount_pct: Minimum % below market price to include (default 15).
         min_profit_usd: Minimum estimated profit after fees in USD (default 20.0).
-        min_comps: Minimum sold comps required to trust the median (default 5).
 
     Returns:
         ToolResult with deals list sorted by estimated profit descending.
@@ -174,42 +169,37 @@ def find_deals(  # noqa: PLR0913
 
     active_listings: list[dict[str, Any]] = active_result["data"]["listings"]
 
-    # Group by (make, model) to batch comp fetches
+    # Group by (make, model) to batch price guide fetches
     groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for listing in active_listings:
         make = listing.get("make", "").strip()
         model = listing.get("model", "").strip()
         if not make or not model:
             continue
-        key = (make, model)
-        groups.setdefault(key, []).append(listing)
+        groups.setdefault((make, model), []).append(listing)
 
     deals: list[dict[str, Any]] = []
     thin_market_count = 0
 
     for (make, model), group in groups.items():
-        comp_query = f"{make} {model}"
-        comps_result = search_sold_listings(client, query=comp_query, condition=condition)
-        if not comps_result["success"]:
-            logger.warning("Comps fetch failed for %s: %s", comp_query, comps_result.get("error"))
+        guide_result = get_price_guide(client, query=f"{make} {model}")
+        if not guide_result["success"]:
+            logger.warning("Price guide failed for %s %s: %s", make, model, guide_result.get("error"))
             continue
 
-        # Filter to same make to exclude accessories, stands, and clones
-        same_make = [c for c in comps_result["data"]["listings"] if c.get("make", "").lower() == make.lower()]
-
-        if len(same_make) < min_comps:
+        estimated = guide_result["data"].get("estimated_value") or {}
+        price_med_raw = estimated.get("price_med", {}).get("amount") if estimated else None
+        if not price_med_raw:
             thin_market_count += len(group)
-            logger.debug("Thin market for %s (%d comps)", comp_query, len(same_make))
+            logger.debug("No price guide data for %s %s", make, model)
             continue
 
-        comp_prices = [
-            float(c["price"]["amount"]) for c in same_make[:_MAX_COMPS_FOR_MEDIAN] if c.get("price", {}).get("amount")
-        ]
-        if not comp_prices:
+        market_price = float(price_med_raw)
+        if market_price <= 0:
             thin_market_count += len(group)
             continue
 
-        median_price = statistics.median(comp_prices)
+        competition_count = len(group)
 
         for listing in group:
             try:
@@ -217,11 +207,11 @@ def find_deals(  # noqa: PLR0913
             except (KeyError, ValueError, TypeError):
                 continue
 
-            if list_price <= 0 or median_price <= 0:
+            if list_price <= 0:
                 continue
 
-            discount_pct = (median_price - list_price) / median_price * 100
-            est_profit = median_price * _FEE_RATE - list_price
+            discount_pct = (market_price - list_price) / market_price * 100
+            est_profit = market_price * _FEE_RATE - list_price
 
             if discount_pct >= min_discount_pct and est_profit >= min_profit_usd:
                 deals.append(
@@ -232,10 +222,10 @@ def find_deals(  # noqa: PLR0913
                         "model": model,
                         "condition": listing.get("condition", {}).get("display_name", ""),
                         "list_price": list_price,
-                        "median_sold": round(median_price, 2),
+                        "market_price": round(market_price, 2),
                         "discount_pct": round(discount_pct, 1),
                         "est_profit_usd": round(est_profit, 2),
-                        "comps_count": len(same_make),
+                        "competition_count": competition_count,
                     }
                 )
 
