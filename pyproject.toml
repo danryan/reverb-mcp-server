@@ -3,7 +3,13 @@ name = "reverb-mcp-server"
 version = "0.1.0"
 description = "MCP server wrapping the Reverb.com API for musical equipment resale"
 authors = [{name = "Dan Ryan"}]
+readme = "README.md"
+license = {text = "MIT"}
 requires-python = ">=3.11"
+
+[project.urls]
+Homepage = "https://github.com/danryan/reverb-mcp-server"
+Repository = "https://github.com/danryan/reverb-mcp-server"
 dependencies = [
     "mcp[cli]",
     "requests",
