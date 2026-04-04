@@ -38,7 +38,7 @@ _cache = TTLCache()
 _cached = make_cached(_cache, ttl_seconds=config.MY_LISTINGS_CACHE_TTL_MINUTES * 60)
 
 
-def create_listing(  # noqa: PLR0913
+def create_listing(  # noqa: PLR0913  # many optional listing fields required by the Reverb API schema
     client: ReverbClient,
     *,
     make: str,
@@ -105,7 +105,7 @@ def update_listing(
     client: ReverbClient,
     *,
     listing_id: int,
-    **kwargs: Any,  # noqa: ANN401
+    **kwargs: Any,  # noqa: ANN401  # open-ended optional fields passed through to _build_listing_payload
 ) -> ToolResult:
     """Update an existing Reverb listing."""
     if not listing_id:
@@ -314,7 +314,7 @@ def create_sale(
     return success_result(response)
 
 
-def send_direct_offer(  # noqa: PLR0911
+def send_direct_offer(  # noqa: PLR0911  # early-return pattern for validation and error branches
     client: ReverbClient,
     *,
     listing_id: int,
@@ -362,7 +362,7 @@ def send_direct_offer(  # noqa: PLR0911
     return success_result(response)
 
 
-def _build_listing_payload(**kwargs: Any) -> dict[str, Any]:  # noqa: ANN401
+def _build_listing_payload(**kwargs: Any) -> dict[str, Any]:  # noqa: ANN401  # open-ended fields mirror the Reverb API's flexible listing schema
     """Build the API payload with proper nesting per Reverb API spec."""
     payload: dict[str, Any] = {}
 
