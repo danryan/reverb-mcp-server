@@ -98,7 +98,12 @@ def create_listing(  # noqa: PLR0913  # many optional listing fields required by
         logger.exception("create_listing failed")
         return error_result("api_error", str(exc))
 
-    return success_result(response)
+    return success_result(
+        {
+            **{k: response[k] for k in ("id", "title", "state", "price", "slug") if k in response},
+            "_links": response.get("_links", {}),
+        }
+    )
 
 
 def update_listing(
@@ -118,7 +123,12 @@ def update_listing(
         logger.exception("update_listing failed")
         return error_result("api_error", str(exc))
 
-    return success_result(response)
+    return success_result(
+        {
+            **{k: response[k] for k in ("id", "title", "state", "price", "slug") if k in response},
+            "_links": response.get("_links", {}),
+        }
+    )
 
 
 def publish_listing(client: ReverbClient, *, listing_id: int) -> ToolResult:
@@ -127,12 +137,12 @@ def publish_listing(client: ReverbClient, *, listing_id: int) -> ToolResult:
         return error_result("validation_error", "listing_id is required.")
 
     try:
-        response = client.put(f"/listings/{listing_id}", json_body={"publish": "true"})
+        client.put(f"/listings/{listing_id}", json_body={"publish": "true"})
     except ReverbMCPError as exc:
         logger.exception("publish_listing failed")
         return error_result("api_error", str(exc))
 
-    return success_result(response)
+    return success_result({"listing_id": listing_id, "published": True})
 
 
 def end_listing(client: ReverbClient, *, listing_id: int, reason: str) -> ToolResult:
@@ -146,7 +156,7 @@ def end_listing(client: ReverbClient, *, listing_id: int, reason: str) -> ToolRe
         )
 
     try:
-        response = client.put(
+        client.put(
             f"/my/listings/{listing_id}/state/end",
             json_body={"reason": reason},
         )
@@ -154,7 +164,7 @@ def end_listing(client: ReverbClient, *, listing_id: int, reason: str) -> ToolRe
         logger.exception("end_listing failed")
         return error_result("api_error", str(exc))
 
-    return success_result(response)
+    return success_result({"listing_id": listing_id, "ended": True})
 
 
 def get_listing(client: ReverbClient, *, listing_id: int) -> ToolResult:
@@ -168,7 +178,28 @@ def get_listing(client: ReverbClient, *, listing_id: int) -> ToolResult:
         logger.exception("get_listing failed")
         return error_result("api_error", str(exc))
 
-    return success_result(response)
+    _fields = (
+        "id",
+        "title",
+        "make",
+        "model",
+        "condition",
+        "price",
+        "state",
+        "photos",
+        "sku",
+        "slug",
+        "description",
+        "offers_enabled",
+        "inventory",
+        "categories",
+    )
+    return success_result(
+        {
+            **{k: response[k] for k in _fields if k in response},
+            "_links": response.get("_links", {}),
+        }
+    )
 
 
 @_cached
@@ -244,12 +275,12 @@ def update_listing_images(
         payload["photo_upload_method"] = photo_upload_method
 
     try:
-        response = client.put(f"/listings/{listing_id}", json_body=payload)
+        client.put(f"/listings/{listing_id}", json_body=payload)
     except ReverbMCPError as exc:
         logger.exception("update_listing_images failed")
         return error_result("api_error", str(exc))
 
-    return success_result(response)
+    return success_result({"listing_id": listing_id, "updated": True})
 
 
 def delete_listing_image(client: ReverbClient, *, listing_id: int, image_id: int) -> ToolResult:
@@ -280,12 +311,12 @@ def bump_listing(client: ReverbClient, *, listing_id: int) -> ToolResult:
         return error_result("validation_error", "listing_id is required.")
 
     try:
-        response = client.post(f"/my/listings/{listing_id}/bump")
+        client.post(f"/my/listings/{listing_id}/bump")
     except ReverbMCPError as exc:
         logger.exception("bump_listing failed")
         return error_result("api_error", str(exc))
 
-    return success_result(response)
+    return success_result({"listing_id": listing_id, "bumped": True})
 
 
 def create_sale(
@@ -306,12 +337,12 @@ def create_sale(
         payload["sale_price"] = sale_price
 
     try:
-        response = client.post(f"/my/listings/{listing_id}/sales", json_body=payload)
+        client.post(f"/my/listings/{listing_id}/sales", json_body=payload)
     except ReverbMCPError as exc:
         logger.exception("create_sale failed")
         return error_result("api_error", str(exc))
 
-    return success_result(response)
+    return success_result({"listing_id": listing_id, "created": True})
 
 
 def send_direct_offer(  # noqa: PLR0911  # early-return pattern for validation and error branches
@@ -354,12 +385,12 @@ def send_direct_offer(  # noqa: PLR0911  # early-return pattern for validation a
         payload["shipping_price"] = {"amount": shipping_amount, "currency": price_currency}
 
     try:
-        response = client.post(offer_href, json_body=payload)
+        client.post(offer_href, json_body=payload)
     except ReverbMCPError as exc:
         logger.exception("send_direct_offer: failed to submit offer")
         return error_result("api_error", str(exc))
 
-    return success_result(response)
+    return success_result({"listing_id": listing_id, "price_amount": price_amount, "offered": True})
 
 
 def _build_listing_payload(**kwargs: Any) -> dict[str, Any]:  # noqa: ANN401  # open-ended fields mirror the Reverb API's flexible listing schema

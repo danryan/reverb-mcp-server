@@ -23,7 +23,24 @@ def get_shop(client: ReverbClient) -> ToolResult:
         logger.exception("get_shop failed")
         return error_result("api_error", str(exc))
 
-    return success_result(response)
+    _fields = (
+        "id",
+        "name",
+        "slug",
+        "description",
+        "website",
+        "location",
+        "preferred_seller",
+        "rating_score",
+        "feedback_count",
+        "listing_conditions",
+    )
+    return success_result(
+        {
+            **{k: response[k] for k in _fields if k in response},
+            "_links": response.get("_links", {}),
+        }
+    )
 
 
 # --- Vacation Mode ---
@@ -32,23 +49,23 @@ def get_shop(client: ReverbClient) -> ToolResult:
 def enable_vacation_mode(client: ReverbClient) -> ToolResult:
     """Enable vacation mode for the shop."""
     try:
-        response = client.post("/shop/vacation")
+        client.post("/shop/vacation")
     except ReverbMCPError as exc:
         logger.exception("enable_vacation_mode failed")
         return error_result("api_error", str(exc))
 
-    return success_result(response)
+    return success_result({"vacation": True})
 
 
 def disable_vacation_mode(client: ReverbClient) -> ToolResult:
     """Disable vacation mode for the shop."""
     try:
-        response = client.delete("/shop/vacation")
+        client.delete("/shop/vacation")
     except ReverbMCPError as exc:
         logger.exception("disable_vacation_mode failed")
         return error_result("api_error", str(exc))
 
-    return success_result(response)
+    return success_result({"vacation": False})
 
 
 def get_vacation_status(client: ReverbClient) -> ToolResult:
@@ -59,7 +76,7 @@ def get_vacation_status(client: ReverbClient) -> ToolResult:
         logger.exception("get_vacation_status failed")
         return error_result("api_error", str(exc))
 
-    return success_result(response)
+    return success_result({"vacation": response.get("vacation")})
 
 
 # --- Messages ---
@@ -108,7 +125,7 @@ def reply_to_message(
         return error_result("validation_error", "body is required.")
 
     try:
-        response = client.post(
+        client.post(
             f"/my/conversations/{conversation_id}/messages",
             json_body={"body": body},
         )
@@ -116,7 +133,7 @@ def reply_to_message(
         logger.exception("reply_to_message failed")
         return error_result("api_error", str(exc))
 
-    return success_result(response)
+    return success_result({"conversation_id": conversation_id, "sent": True})
 
 
 def mark_message_read(client: ReverbClient, *, conversation_id: int) -> ToolResult:
@@ -125,7 +142,7 @@ def mark_message_read(client: ReverbClient, *, conversation_id: int) -> ToolResu
         return error_result("validation_error", "conversation_id is required.")
 
     try:
-        response = client.put(
+        client.put(
             f"/my/conversations/{conversation_id}",
             json_body={"read": True},
         )
@@ -133,7 +150,7 @@ def mark_message_read(client: ReverbClient, *, conversation_id: int) -> ToolResu
         logger.exception("mark_message_read failed")
         return error_result("api_error", str(exc))
 
-    return success_result(response)
+    return success_result({"conversation_id": conversation_id, "read": True})
 
 
 # --- Feedback ---
@@ -158,7 +175,12 @@ def get_feedback_received(
         logger.exception("get_feedback_received failed")
         return error_result("api_error", str(exc))
 
-    return success_result(response)
+    return success_result(
+        {
+            "feedbacks": response.get("feedbacks", []),
+            "_links": response.get("_links", {}),
+        }
+    )
 
 
 def get_feedback_sent(
@@ -180,7 +202,12 @@ def get_feedback_sent(
         logger.exception("get_feedback_sent failed")
         return error_result("api_error", str(exc))
 
-    return success_result(response)
+    return success_result(
+        {
+            "feedbacks": response.get("feedbacks", []),
+            "_links": response.get("_links", {}),
+        }
+    )
 
 
 def leave_feedback(
@@ -202,7 +229,7 @@ def leave_feedback(
         return error_result("validation_error", "message is required.")
 
     try:
-        response = client.post(
+        client.post(
             f"/orders/{order_id}/feedback/buyer",
             json_body={"rating": rating, "message": message},
         )
@@ -210,4 +237,4 @@ def leave_feedback(
         logger.exception("leave_feedback failed")
         return error_result("api_error", str(exc))
 
-    return success_result(response)
+    return success_result({"order_id": order_id, "rating": rating, "submitted": True})

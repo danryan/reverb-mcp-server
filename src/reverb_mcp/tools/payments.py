@@ -68,7 +68,13 @@ def get_payout_line_items(
         logger.exception("get_payout_line_items failed")
         return error_result("api_error", str(exc))
 
-    return success_result(response)
+    return success_result(
+        {
+            "line_items": response.get("line_items", []),
+            "total": response.get("total", 0),
+            "_links": response.get("_links", {}),
+        }
+    )
 
 
 def get_order_payments(client: ReverbClient, *, order_id: str) -> ToolResult:
@@ -82,4 +88,10 @@ def get_order_payments(client: ReverbClient, *, order_id: str) -> ToolResult:
         logger.exception("get_order_payments failed")
         return error_result("api_error", str(exc))
 
-    return success_result(response)
+    return success_result(
+        {
+            "payments": response.get("payments", []),
+            "total": response.get("total", 0),
+            "_links": response.get("_links", {}),
+        }
+    )

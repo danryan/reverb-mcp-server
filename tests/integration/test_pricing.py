@@ -19,9 +19,7 @@ async def test_search_listings_returns_results(mcp_client: object) -> None:
 
 @pytest.mark.integration
 async def test_search_listings_price_max_filter(mcp_client: object) -> None:
-    content, _ = await mcp_client.call_tool(
-        "search_listings", {"query": "guitar", "price_max": "500"}
-    )
+    content, _ = await mcp_client.call_tool("search_listings", {"query": "guitar", "price_max": "500"})
     data = json.loads(content[0].text)
     assert data["success"] is True
     for listing in data["data"]["listings"]:
@@ -33,9 +31,7 @@ async def test_search_listings_price_max_filter(mcp_client: object) -> None:
 async def test_search_listings_sort_price_asc(mcp_client: object) -> None:
     # Reverb's sort is approximate - ordering is not strictly guaranteed across pages.
     # Assert the tool accepts the param and returns results, not that ordering is perfect.
-    content, _ = await mcp_client.call_tool(
-        "search_listings", {"query": "synthesizer", "sort": "price_asc"}
-    )
+    content, _ = await mcp_client.call_tool("search_listings", {"query": "synthesizer", "sort": "price_asc"})
     data = json.loads(content[0].text)
     assert data["success"] is True
     assert len(data["data"]["listings"]) > 0
@@ -67,9 +63,7 @@ async def test_get_price_guide_ordering(mcp_client: object) -> None:
 
 @pytest.mark.integration
 async def test_find_deals_discount_threshold(mcp_client: object) -> None:
-    content, _ = await mcp_client.call_tool(
-        "find_deals", {"query": "guitar", "min_discount_pct": 15}
-    )
+    content, _ = await mcp_client.call_tool("find_deals", {"query": "guitar", "min_discount_pct": 15})
     data = json.loads(content[0].text)
     assert data["success"] is True
     deals = data["data"]["deals"]
@@ -88,18 +82,14 @@ async def test_find_deals_discount_threshold(mcp_client: object) -> None:
 
 @pytest.mark.integration
 async def test_find_deals_max_price_filter(mcp_client: object) -> None:
-    content, _ = await mcp_client.call_tool(
-        "find_deals", {"query": "guitar", "max_price": "500"}
-    )
+    content, _ = await mcp_client.call_tool("find_deals", {"query": "guitar", "max_price": "500"})
     data = json.loads(content[0].text)
     assert data["success"] is True
     deals = data["data"]["deals"]
     if not deals:
         pytest.skip("No deals found on sandbox - cannot verify max_price filter")
     for deal in deals:
-        assert deal["list_price"] <= 500, (
-            f"Deal price {deal['list_price']} exceeds max_price=500: {deal['title']}"
-        )
+        assert deal["list_price"] <= 500, f"Deal price {deal['list_price']} exceeds max_price=500: {deal['title']}"
 
 
 @pytest.mark.integration

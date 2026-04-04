@@ -112,7 +112,7 @@ def get_order(client: ReverbClient, *, order_id: str) -> ToolResult:
         logger.exception("get_order failed")
         return error_result("api_error", str(exc))
 
-    return success_result(response)
+    return success_result(_slim_order(response))
 
 
 def ship_order(
@@ -140,12 +140,19 @@ def ship_order(
         payload["send_notification"] = send_notification
 
     try:
-        response = client.post(f"/my/orders/selling/{order_id}/ship", json_body=payload)
+        client.post(f"/my/orders/selling/{order_id}/ship", json_body=payload)
     except ReverbMCPError as exc:
         logger.exception("ship_order failed")
         return error_result("api_error", str(exc))
 
-    return success_result(response)
+    return success_result(
+        {
+            "order_id": order_id,
+            "provider": provider,
+            "tracking_number": tracking_number,
+            "shipped": True,
+        }
+    )
 
 
 def mark_picked_up(client: ReverbClient, *, order_id: str) -> ToolResult:
@@ -154,9 +161,9 @@ def mark_picked_up(client: ReverbClient, *, order_id: str) -> ToolResult:
         return error_result("validation_error", "order_id is required.")
 
     try:
-        response = client.post(f"/my/orders/selling/{order_id}/mark_picked_up")
+        client.post(f"/my/orders/selling/{order_id}/mark_picked_up")
     except ReverbMCPError as exc:
         logger.exception("mark_picked_up failed")
         return error_result("api_error", str(exc))
 
-    return success_result(response)
+    return success_result({"order_id": order_id, "picked_up": True})

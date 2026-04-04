@@ -30,11 +30,13 @@ class TestGetPayouts:
 
 class TestGetPayoutLineItems:
     def test_success(self, mock_client) -> None:
-        mock_client.get.return_value = {"line_items": [{"id": 1}], "_links": {}}
+        mock_client.get.return_value = {"line_items": [{"id": 1}], "total": 1, "_links": {}}
         from reverb_mcp.tools.payments import get_payout_line_items
 
         result = get_payout_line_items(mock_client, payout_id="123")
         assert result["success"] is True
+        assert len(result["data"]["line_items"]) == 1
+        assert result["data"]["total"] == 1
 
     def test_missing_payout_id(self, mock_client) -> None:
         from reverb_mcp.tools.payments import get_payout_line_items
@@ -52,11 +54,13 @@ class TestGetPayoutLineItems:
 
 class TestGetOrderPayments:
     def test_success(self, mock_client) -> None:
-        mock_client.get.return_value = {"payments": [{"id": 1}], "_links": {}}
+        mock_client.get.return_value = {"payments": [{"id": 1}], "total": 1, "_links": {}}
         from reverb_mcp.tools.payments import get_order_payments
 
         result = get_order_payments(mock_client, order_id="456")
         assert result["success"] is True
+        assert len(result["data"]["payments"]) == 1
+        assert result["data"]["total"] == 1
 
     def test_missing_order_id(self, mock_client) -> None:
         from reverb_mcp.tools.payments import get_order_payments

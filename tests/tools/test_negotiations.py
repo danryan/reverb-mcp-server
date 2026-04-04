@@ -34,6 +34,8 @@ class TestRespondToOffer:
 
         result = respond_to_offer(mock_client, negotiation_id=123, action="accept")
         assert result["success"] is True
+        assert result["data"]["negotiation_id"] == 123
+        assert result["data"]["action"] == "accept"
 
     def test_counter_with_price(self, mock_client) -> None:
         mock_client.post.return_value = {"status": "countered"}
@@ -42,6 +44,8 @@ class TestRespondToOffer:
 
         result = respond_to_offer(mock_client, negotiation_id=123, action="counter", counter_price="1100.00")
         assert result["success"] is True
+        assert result["data"]["negotiation_id"] == 123
+        assert result["data"]["action"] == "counter"
 
     def test_counter_without_price(self, mock_client) -> None:
         from reverb_mcp.tools.negotiations import respond_to_offer
@@ -69,6 +73,8 @@ class TestRespondToOffer:
 
         result = respond_to_offer(mock_client, negotiation_id=123, action="reject")
         assert result["success"] is True
+        assert result["data"]["negotiation_id"] == 123
+        assert result["data"]["action"] == "reject"
 
     def test_api_error(self, mock_client) -> None:
         mock_client.post.side_effect = ReverbAPIError("Error")

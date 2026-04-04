@@ -30,28 +30,16 @@ async def test_get_payouts_date_range_filter(mcp_client: object) -> None:
 
 
 @pytest.mark.integration
-async def test_get_payout_line_items_returns_list(
-    mcp_client: object, payout_id: str
-) -> None:
-    content, _ = await mcp_client.call_tool(
-        "get_payout_line_items", {"payout_id": payout_id}
-    )
+async def test_get_payout_line_items_returns_list(mcp_client: object, payout_id: str) -> None:
+    content, _ = await mcp_client.call_tool("get_payout_line_items", {"payout_id": payout_id})
     data = json.loads(content[0].text)
     assert data["success"] is True
-    assert isinstance(data["data"]["line_items"], list), (
-        f"Expected line_items list in response: {data['data']}"
-    )
+    assert isinstance(data["data"]["line_items"], list), f"Expected line_items list in response: {data['data']}"
 
 
 @pytest.mark.integration
-async def test_get_order_payments_returns_list(
-    mcp_client: object, order_id: str
-) -> None:
-    content, _ = await mcp_client.call_tool(
-        "get_order_payments", {"order_id": order_id}
-    )
+async def test_get_order_payments_returns_list(mcp_client: object, order_id: str) -> None:
+    content, _ = await mcp_client.call_tool("get_order_payments", {"order_id": order_id})
     data = json.loads(content[0].text)
     assert data["success"] is True
-    assert isinstance(data["data"]["payments"], list), (
-        f"Expected payments list in response: {data['data']}"
-    )
+    assert isinstance(data["data"]["payments"], list), f"Expected payments list in response: {data['data']}"
