@@ -32,9 +32,9 @@ class TestServerCreation:
         from reverb_mcp.server import mcp
 
         tools = mcp._tool_manager.list_tools()
-        # 4 reference + 3 pricing + 12 listings + 5 orders
-        # + 2 negotiations + 10 shop + 3 payments = 39
-        assert len(tools) == 39
+        # 4 reference + 3 pricing + 1 find_deals + 12 listings + 5 orders
+        # + 2 negotiations + 10 shop + 3 payments = 40
+        assert len(tools) == 40
 
     def test_main_calls_run(self) -> None:
         with patch("reverb_mcp.server.mcp") as mock_mcp:

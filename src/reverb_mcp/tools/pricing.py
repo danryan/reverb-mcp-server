@@ -105,6 +105,9 @@ def search_sold_listings(
     return search_listings(client, query=query, state="sold", **kwargs)
 
 
+_FEE_RATE = 0.923  # 5% selling + 2.7% payment processing
+
+
 @_cached
 def get_price_guide(client: ReverbClient, *, query: str) -> ToolResult:
     """Fetch Reverb's price guide / comparison shopping data."""
@@ -118,3 +121,121 @@ def get_price_guide(client: ReverbClient, *, query: str) -> ToolResult:
         return error_result("api_error", str(exc))
 
     return success_result(response)
+
+
+def find_deals(  # noqa: PLR0913
+    client: ReverbClient,
+    *,
+    category_uuid: str | None = None,
+    query: str | None = None,
+    max_price: str | None = None,
+    condition: str | None = None,
+    min_discount_pct: int = 15,
+    min_profit_usd: float = 20.0,
+) -> ToolResult:
+    """Find underpriced listings by comparing active prices to Reverb's price guide.
+
+    Scans active listings in a category or keyword search, fetches the Reverb price
+    guide (backed by real sold-price data) per unique make+model, and returns items
+    priced below the market median, ranked by estimated profit after fees.
+
+    Args:
+        client: Reverb API client.
+        category_uuid: Category UUID to scan. At least one of query or category_uuid required.
+        query: Keyword search term. At least one of query or category_uuid required.
+        max_price: Upper price limit in USD (e.g. "500").
+        condition: Filter active listings by condition slug (e.g. "excellent").
+        min_discount_pct: Minimum % below market price to include (default 15).
+        min_profit_usd: Minimum estimated profit after fees in USD (default 20.0).
+
+    Returns:
+        ToolResult with deals list sorted by estimated profit descending.
+    """
+    if not query and not category_uuid:
+        return error_result("validation_error", "Either query or category_uuid is required.")
+
+    active_result = search_listings(
+        client,
+        query=query,
+        category_uuid=category_uuid,
+        state="live",
+        sort="date",
+        price_max=max_price,
+        condition=condition,
+        per_page=50,
+    )
+    if not active_result["success"]:
+        return active_result
+
+    active_listings: list[dict[str, Any]] = active_result["data"]["listings"]
+
+    # Group by (make, model) to batch price guide fetches
+    groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    for listing in active_listings:
+        make = listing.get("make", "").strip()
+        model = listing.get("model", "").strip()
+        if not make or not model:
+            continue
+        groups.setdefault((make, model), []).append(listing)
+
+    deals: list[dict[str, Any]] = []
+    thin_market_count = 0
+
+    for (make, model), group in groups.items():
+        guide_result = get_price_guide(client, query=f"{make} {model}")
+        if not guide_result["success"]:
+            logger.warning("Price guide failed for %s %s: %s", make, model, guide_result.get("error"))
+            continue
+
+        estimated = guide_result["data"].get("estimated_value") or {}
+        price_med_raw = estimated.get("price_med", {}).get("amount") if estimated else None
+        if not price_med_raw:
+            thin_market_count += len(group)
+            logger.debug("No price guide data for %s %s", make, model)
+            continue
+
+        market_price = float(price_med_raw)
+        if market_price <= 0:
+            thin_market_count += len(group)
+            continue
+
+        competition_count = len(group)
+
+        for listing in group:
+            try:
+                list_price = float(listing["price"]["amount"])
+            except (KeyError, ValueError, TypeError):
+                continue
+
+            if list_price <= 0:
+                continue
+
+            discount_pct = (market_price - list_price) / market_price * 100
+            est_profit = market_price * _FEE_RATE - list_price
+
+            if discount_pct >= min_discount_pct and est_profit >= min_profit_usd:
+                deals.append(
+                    {
+                        "id": listing.get("id"),
+                        "title": listing.get("title", ""),
+                        "make": make,
+                        "model": model,
+                        "condition": listing.get("condition", {}).get("display_name", ""),
+                        "list_price": list_price,
+                        "market_price": round(market_price, 2),
+                        "discount_pct": round(discount_pct, 1),
+                        "est_profit_usd": round(est_profit, 2),
+                        "competition_count": competition_count,
+                    }
+                )
+
+    deals.sort(key=lambda d: d["est_profit_usd"], reverse=True)
+
+    return success_result(
+        {
+            "deals": deals,
+            "total_deals": len(deals),
+            "total_scanned": len(active_listings),
+            "skipped_thin_market": thin_market_count,
+        }
+    )
