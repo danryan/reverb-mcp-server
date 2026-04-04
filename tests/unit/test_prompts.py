@@ -175,17 +175,13 @@ class TestScanMyListingsForUnderpricing:
     def test_category_filter_appears_in_body(self) -> None:
         from reverb_mcp.prompts.templates import get_prompt_body
 
-        body = get_prompt_body(
-            "scan_my_listings_for_underpricing", {"category": "Synthesizers"}
-        )
+        body = get_prompt_body("scan_my_listings_for_underpricing", {"category": "Synthesizers"})
         assert "Synthesizers" in body
 
     def test_custom_min_gap_pct(self) -> None:
         from reverb_mcp.prompts.templates import get_prompt_body
 
-        body = get_prompt_body(
-            "scan_my_listings_for_underpricing", {"min_gap_pct": "5"}
-        )
+        body = get_prompt_body("scan_my_listings_for_underpricing", {"min_gap_pct": "5"})
         assert "5" in body
 
     def test_default_min_gap_pct(self) -> None:

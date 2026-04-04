@@ -40,7 +40,9 @@ class TestSearchListings:
         assert result["error"] is not None
         assert "query" in result["error"].get("message", "").lower()
 
-    def test_category_uuid_without_query(self, mock_client: MagicMock, search_listings_response: dict[str, Any]) -> None:
+    def test_category_uuid_without_query(
+        self, mock_client: MagicMock, search_listings_response: dict[str, Any]
+    ) -> None:
         mock_client.get.return_value = search_listings_response
 
         from reverb_mcp.tools.pricing import search_listings
