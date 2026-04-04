@@ -1,0 +1,36 @@
+{
+  "order_number": "ORD-98765",
+  "status": "paid",
+  "created_at": "2024-01-15T10:30:00Z",
+  "updated_at": "2024-01-15T10:30:00Z",
+  "quantity": 1,
+  "amount_product": {
+    "amount": "1299.00",
+    "currency": "USD"
+  },
+  "amount_tax": {
+    "amount": "0.00",
+    "currency": "USD"
+  },
+  "shipping": {
+    "amount": "25.00",
+    "currency": "USD"
+  },
+  "total": {
+    "amount": "1324.00",
+    "currency": "USD"
+  },
+  "buyer": {
+    "id": 54321,
+    "full_name": "Jane Buyer"
+  },
+  "listing": {
+    "id": 12345,
+    "title": "Roland Juno-106 Analog Synthesizer 1984"
+  },
+  "_links": {
+    "self": {"href": "/api/my/orders/selling/98765"},
+    "ship": {"href": "/api/my/orders/selling/98765/ship"},
+    "mark_picked_up": {"href": "/api/my/orders/selling/98765/mark_picked_up"}
+  }
+}

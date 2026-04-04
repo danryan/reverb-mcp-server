@@ -1,0 +1,12 @@
+{
+  "conditions": [
+    {
+      "uuid": "df268ad1-c462-4ba6-b6db-e007e23922ea",
+      "display_name": "Excellent"
+    },
+    {
+      "uuid": "7c3f45de-2ae0-4c81-8400-fdb6b1d74890",
+      "display_name": "Brand New"
+    }
+  ]
+}

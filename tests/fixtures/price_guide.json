@@ -1,0 +1,7 @@
+{
+  "estimated_value": {
+    "price_low": {"amount": "1100.00", "currency": "USD"},
+    "price_med": {"amount": "1300.00", "currency": "USD"},
+    "price_high": {"amount": "1500.00", "currency": "USD"}
+  }
+}

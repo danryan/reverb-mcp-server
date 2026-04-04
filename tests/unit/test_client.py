@@ -1,0 +1,175 @@
+from __future__ import annotations
+
+import sys
+from typing import Any
+from unittest.mock import MagicMock, patch
+
+import pytest
+
+from reverb_mcp.exceptions import (
+    ReverbAPIError,
+    ReverbAuthError,
+    ReverbRateLimitError,
+    ReverbValidationError,
+)
+
+
+def _make_response(status_code: int = 200, json_data: dict[str, Any] | None = None) -> MagicMock:
+    resp = MagicMock()
+    resp.status_code = status_code
+    resp.json.return_value = json_data or {}
+    resp.ok = 200 <= status_code < 300
+    return resp
+
+
+def _fresh_client():
+    """Import and instantiate a ReverbClient with a fresh config."""
+    from importlib import reload
+
+    # Force re-import of config and client
+    if "reverb_mcp.config" in sys.modules:
+        import reverb_mcp.config as config_mod
+
+        reload(config_mod)
+    if "reverb_mcp.client" in sys.modules:
+        import reverb_mcp.client as client_mod
+
+        reload(client_mod)
+
+    from reverb_mcp.client import ReverbClient
+
+    return ReverbClient()
+
+
+@pytest.fixture
+def client():
+    """Create a ReverbClient with mocked session."""
+    with (
+        patch.dict("os.environ", {"REVERB_API_TOKEN": "test-tok"}),
+        patch("reverb_mcp.client.requests.Session") as mock_session_cls,
+    ):
+        session = MagicMock()
+        mock_session_cls.return_value = session
+        c = _fresh_client()
+        yield c, session
+
+
+class TestReverbClientInit:
+    """Test client initialization."""
+
+    def test_sets_default_headers(self, client) -> None:
+        _, session = client
+        headers = session.headers.update.call_args[0][0]
+        assert headers["Authorization"] == "Bearer test-tok"
+        assert headers["Content-Type"] == "application/hal+json"
+        assert headers["Accept"] == "application/hal+json"
+        assert headers["Accept-Version"] == "3.0"
+
+    def test_stores_base_url(self, client) -> None:
+        c, _ = client
+        assert c.base_url == "https://api.reverb.com/api"
+
+
+class TestReverbClientGet:
+    """Test GET requests."""
+
+    def test_get_success(self, client) -> None:
+        c, _ = client
+        resp = _make_response(200, {"id": 123})
+        with patch("reverb_mcp.client.retry_with_backoff", return_value=resp):
+            result = c.get("/listings/123")
+        assert result == {"id": 123}
+
+    def test_get_with_params(self, client) -> None:
+        c, _ = client
+        resp = _make_response(200, {"listings": []})
+        with patch("reverb_mcp.client.retry_with_backoff", return_value=resp):
+            result = c.get("/listings", params={"query": "juno"})
+        assert result == {"listings": []}
+
+
+class TestReverbClientErrors:
+    """Test error handling."""
+
+    def test_401_raises_auth_error(self, client) -> None:
+        c, _ = client
+        resp = _make_response(401)
+        with (
+            patch("reverb_mcp.client.retry_with_backoff", return_value=resp),
+            pytest.raises(ReverbAuthError),
+        ):
+            c.get("/shop")
+
+    def test_422_raises_validation_error(self, client) -> None:
+        c, _ = client
+        resp = _make_response(422, {"errors": {"price": ["too low"]}})
+        with (
+            patch("reverb_mcp.client.retry_with_backoff", return_value=resp),
+            pytest.raises(ReverbValidationError),
+        ):
+            c.post("/listings", json_body={"price": {"amount": "-1"}})
+
+    def test_429_raises_rate_limit_error(self, client) -> None:
+        c, _ = client
+        resp = _make_response(429)
+        with (
+            patch("reverb_mcp.client.retry_with_backoff", return_value=resp),
+            pytest.raises(ReverbRateLimitError),
+        ):
+            c.get("/listings")
+
+    def test_500_raises_api_error(self, client) -> None:
+        c, _ = client
+        resp = _make_response(500)
+        with (
+            patch("reverb_mcp.client.retry_with_backoff", return_value=resp),
+            pytest.raises(ReverbAPIError),
+        ):
+            c.get("/listings")
+
+
+class TestReverbClientMethods:
+    """Test POST, PUT, DELETE methods."""
+
+    def test_post(self, client) -> None:
+        c, _ = client
+        resp = _make_response(201, {"id": 999})
+        with patch("reverb_mcp.client.retry_with_backoff", return_value=resp):
+            result = c.post("/listings", json_body={"title": "Test"})
+        assert result == {"id": 999}
+
+    def test_put(self, client) -> None:
+        c, _ = client
+        resp = _make_response(200, {"id": 123, "title": "Updated"})
+        with patch("reverb_mcp.client.retry_with_backoff", return_value=resp):
+            result = c.put("/listings/123", json_body={"title": "Updated"})
+        assert result == {"id": 123, "title": "Updated"}
+
+    def test_delete(self, client) -> None:
+        c, _ = client
+        resp = _make_response(200, {})
+        with patch("reverb_mcp.client.retry_with_backoff", return_value=resp):
+            result = c.delete("/listings/123")
+        assert result == {}
+
+
+class TestReverbClientURLResolution:
+    """Test URL resolution logic."""
+
+    def test_relative_path(self, client) -> None:
+        c, _ = client
+        resp = _make_response(200, {})
+        with patch("reverb_mcp.client.retry_with_backoff", return_value=resp):
+            c.get("/listings/123")
+
+    def test_full_url_passthrough(self, client) -> None:
+        c, _ = client
+        resp = _make_response(200, {})
+        with patch("reverb_mcp.client.retry_with_backoff", return_value=resp):
+            c.get("https://api.reverb.com/api/listings/123")
+
+    def test_hal_link_with_api_prefix(self, client) -> None:
+        c, _ = client
+        resp = _make_response(200, {})
+        with patch("reverb_mcp.client.retry_with_backoff", return_value=resp):
+            c.get("/api/listings?page=2")

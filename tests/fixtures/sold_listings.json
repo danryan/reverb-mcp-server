@@ -1,0 +1,27 @@
+{
+  "listings": [
+    {
+      "id": 11111,
+      "title": "Roland Juno-106 Analog Synthesizer",
+      "price": {"amount": "1250.00", "currency": "USD"},
+      "condition": {"display_name": "Excellent"},
+      "state": {"slug": "sold"}
+    },
+    {
+      "id": 22222,
+      "title": "Roland Juno-106 Synth 1985",
+      "price": {"amount": "1350.00", "currency": "USD"},
+      "condition": {"display_name": "Very Good"},
+      "state": {"slug": "sold"}
+    },
+    {
+      "id": 33333,
+      "title": "Roland Juno-106 w/ Case",
+      "price": {"amount": "1400.00", "currency": "USD"},
+      "condition": {"display_name": "Mint"},
+      "state": {"slug": "sold"}
+    }
+  ],
+  "total": 3,
+  "_links": {}
+}

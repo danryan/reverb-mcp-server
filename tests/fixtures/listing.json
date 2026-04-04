@@ -1,0 +1,38 @@
+{
+  "id": 12345,
+  "make": "Roland",
+  "model": "Juno-106",
+  "finish": "Black",
+  "year": "1984",
+  "title": "Roland Juno-106 Analog Synthesizer 1984",
+  "description": "Classic analog polysynth in excellent condition.",
+  "sku": "SYNTH-001",
+  "price": {
+    "amount": "1299.00",
+    "currency": "USD"
+  },
+  "condition": {
+    "uuid": "df268ad1-c462-4ba6-b6db-e007e23922ea",
+    "display_name": "Excellent"
+  },
+  "categories": [
+    {
+      "uuid": "d6b798a5-113c-4aa0-9cc5-ff58f4a14fc1",
+      "full_name": "Keyboards and Synths > Synths"
+    }
+  ],
+  "state": {
+    "slug": "live",
+    "description": "Live"
+  },
+  "photos": [
+    {"_links": {"large_crop": {"href": "https://images.reverb.com/image/upload/photo1.jpg"}}}
+  ],
+  "offers_enabled": true,
+  "inventory": 1,
+  "_links": {
+    "self": {"href": "/api/listings/12345"},
+    "edit": {"href": "/api/listings/12345"},
+    "end": {"href": "/api/my/listings/12345/state/end"}
+  }
+}
