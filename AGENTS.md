@@ -299,8 +299,9 @@ BASE_URL: str = (
     if REVERB_ENV == "sandbox"
     else "https://api.reverb.com/api"
 )
-RATE_LIMIT_RPS: int = int(os.getenv("RATE_LIMIT_RPS", "2"))
-CACHE_TTL_HOURS: int = int(os.getenv("CACHE_TTL_HOURS", "24"))
+SEARCH_CACHE_TTL_MINUTES: int = int(os.getenv("SEARCH_CACHE_TTL_MINUTES", "15"))
+MY_LISTINGS_CACHE_TTL_MINUTES: int = int(os.getenv("MY_LISTINGS_CACHE_TTL_MINUTES", "2"))
+SEARCH_MAX_RESULTS: int = int(os.getenv("SEARCH_MAX_RESULTS", "100"))
 LOG_LEVEL: str = os.getenv("LOG_LEVEL", "info")
 ```
 
@@ -695,7 +696,8 @@ description: >
 ```env
 REVERB_API_TOKEN=your_personal_access_token
 REVERB_ENV=production
-RATE_LIMIT_RPS=2
-CACHE_TTL_HOURS=24
+SEARCH_CACHE_TTL_MINUTES=15
+MY_LISTINGS_CACHE_TTL_MINUTES=2
+SEARCH_MAX_RESULTS=100
 LOG_LEVEL=info
 ```

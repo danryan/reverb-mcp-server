@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Any
 
 from reverb_mcp import config
 from reverb_mcp.exceptions import ReverbMCPError
+from reverb_mcp.utils import slim_listing
 from reverb_mcp.utils.cache import TTLCache, make_cached
 from reverb_mcp.utils.errors import ToolResult, error_result, success_result
 from reverb_mcp.utils.pagination import paginate_all
@@ -16,27 +17,25 @@ logger = logging.getLogger(__name__)
 
 _VALID_END_REASONS = {"not_sold", "reverb_sale"}
 _DEFAULT_PER_PAGE = 50
-_LISTING_FIELDS = {
-    "id",
-    "title",
-    "make",
-    "model",
-    "condition",
-    "price",
-    "inventory",
-    "state",
-    "created_at",
-    "published_at",
-    "slug",
-    "sku",
-}
+_LISTING_FIELDS: frozenset[str] = frozenset(
+    {
+        "id",
+        "title",
+        "make",
+        "model",
+        "condition",
+        "price",
+        "inventory",
+        "state",
+        "created_at",
+        "published_at",
+        "slug",
+        "sku",
+    }
+)
 
 _cache = TTLCache()
 _cached = make_cached(_cache, ttl_seconds=config.MY_LISTINGS_CACHE_TTL_MINUTES * 60)
-
-
-def _slim_listing(listing: dict[str, Any]) -> dict[str, Any]:
-    return {k: v for k, v in listing.items() if k in _LISTING_FIELDS}
 
 
 def create_listing(  # noqa: PLR0913
@@ -207,7 +206,7 @@ def find_my_listings(
 
     return success_result(
         {
-            "listings": [_slim_listing(listing) for listing in items],
+            "listings": [slim_listing(listing, _LISTING_FIELDS) for listing in items],
             "total": len(items),
         }
     )
@@ -310,6 +309,54 @@ def create_sale(
         response = client.post(f"/my/listings/{listing_id}/sales", json_body=payload)
     except ReverbMCPError as exc:
         logger.exception("create_sale failed")
+        return error_result("api_error", str(exc))
+
+    return success_result(response)
+
+
+def send_direct_offer(  # noqa: PLR0911
+    client: ReverbClient,
+    *,
+    listing_id: int,
+    price_amount: str,
+    price_currency: str,
+    shipping_amount: str | None = None,
+) -> ToolResult:
+    """Send a direct offer to a potential buyer for a listing.
+
+    Fetches the listing to retrieve the make_offer HAL link, then POSTs
+    the offer payload to that URL.
+    """
+    if not listing_id:
+        return error_result("validation_error", "listing_id is required.")
+    if not price_amount:
+        return error_result("validation_error", "price_amount is required.")
+    if not price_currency:
+        return error_result("validation_error", "price_currency is required.")
+
+    try:
+        listing = client.get(f"/listings/{listing_id}")
+    except ReverbMCPError as exc:
+        logger.exception("send_direct_offer: failed to fetch listing")
+        return error_result("api_error", str(exc))
+
+    offer_href: str | None = listing.get("_links", {}).get("make_offer", {}).get("href")
+    if not offer_href:
+        return error_result(
+            "validation_error",
+            "Listing does not have a make_offer link. Direct offers may not be available for this listing.",
+        )
+
+    payload: dict[str, Any] = {
+        "price": {"amount": price_amount, "currency": price_currency},
+    }
+    if shipping_amount is not None:
+        payload["shipping_price"] = {"amount": shipping_amount, "currency": price_currency}
+
+    try:
+        response = client.post(offer_href, json_body=payload)
+    except ReverbMCPError as exc:
+        logger.exception("send_direct_offer: failed to submit offer")
         return error_result("api_error", str(exc))
 
     return success_result(response)

@@ -32,15 +32,26 @@ class TestServerCreation:
         from reverb_mcp.server import mcp
 
         tools = mcp._tool_manager.list_tools()
-        # 4 reference + 3 pricing + 11 listings + 5 orders
-        # + 2 negotiations + 10 shop + 3 payments = 38
-        assert len(tools) == 38
+        # 4 reference + 3 pricing + 12 listings + 5 orders
+        # + 2 negotiations + 10 shop + 3 payments = 39
+        assert len(tools) == 39
 
     def test_main_calls_run(self) -> None:
         with patch("reverb_mcp.server.mcp") as mock_mcp:
             from reverb_mcp.server import main
 
             main()
+            mock_mcp.run.assert_called_once()
+
+    def test_main_configures_logging(self) -> None:
+        with (
+            patch("reverb_mcp.server.mcp") as mock_mcp,
+            patch("reverb_mcp.server._configure_logging") as mock_log,
+        ):
+            from reverb_mcp.server import main
+
+            main()
+            mock_log.assert_called_once()
             mock_mcp.run.assert_called_once()
 
 
@@ -120,5 +131,36 @@ class TestToolHandlers:
             patch("reverb_mcp.server.payments.get_payouts", return_value=mock_result) as mock_fn,
         ):
             result = server_module.get_payouts()
+            assert json.loads(result)["success"] is True
+            mock_fn.assert_called_once()
+
+    def test_update_listing_has_explicit_params(self) -> None:
+        import inspect
+
+        sig = inspect.signature(server_module.update_listing)
+        # Must have explicit optional params, not **kwargs
+        assert "price_amount" in sig.parameters
+        assert "description" in sig.parameters
+        assert "condition_uuid" in sig.parameters
+
+    def test_search_sold_listings_accepts_filters(self) -> None:
+        import inspect
+
+        sig = inspect.signature(server_module.search_sold_listings)
+        assert "category_uuid" in sig.parameters
+        assert "price_min" in sig.parameters
+        assert "make" in sig.parameters
+
+    def test_send_direct_offer_calls_through(self) -> None:
+        mock_result = {"success": True, "data": {"id": 999}, "error": None}
+        with (
+            patch("reverb_mcp.server._get_client", return_value=MagicMock()),
+            patch("reverb_mcp.server.listings.send_direct_offer", return_value=mock_result) as mock_fn,
+        ):
+            result = server_module.send_direct_offer(
+                listing_id=12345,
+                price_amount="1200.00",
+                price_currency="USD",
+            )
             assert json.loads(result)["success"] is True
             mock_fn.assert_called_once()

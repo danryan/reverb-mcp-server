@@ -16,9 +16,6 @@ from reverb_mcp.utils.rate_limiter import retry_with_backoff
 
 logger = logging.getLogger(__name__)
 
-_HTTP_UNAUTHORIZED = 401
-_HTTP_UNPROCESSABLE = 422
-_HTTP_TOO_MANY_REQUESTS = 429
 _HTTP_SERVER_ERROR = 500
 
 
@@ -86,12 +83,12 @@ class ReverbClient:
             return
         status = response.status_code
         match status:
-            case s if s == _HTTP_UNAUTHORIZED:
+            case 401:
                 raise ReverbAuthError("Authentication failed. Check your Reverb API token.")
-            case s if s == _HTTP_UNPROCESSABLE:
+            case 422:
                 details = self._parse_validation_errors(response)
                 raise ReverbValidationError("Validation failed.", details=details)
-            case s if s == _HTTP_TOO_MANY_REQUESTS:
+            case 429:
                 raise ReverbRateLimitError("Rate limit exceeded. Retries exhausted.")
             case s if s >= _HTTP_SERVER_ERROR:
                 raise ReverbAPIError(f"Reverb server error ({status}).")

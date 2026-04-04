@@ -2,14 +2,16 @@ from __future__ import annotations
 
 import json
 import logging
+import sys
 from contextlib import asynccontextmanager
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
 
 from mcp.server.fastmcp import FastMCP
 
+from reverb_mcp import config
 from reverb_mcp.client import ReverbClient
 from reverb_mcp.prompts.templates import get_prompt_body
 from reverb_mcp.resources.provider import read_resource
@@ -114,9 +116,35 @@ def search_listings(  # noqa: PLR0913
 
 
 @mcp.tool()
-def search_sold_listings(query: str) -> str:
-    """Search recently sold listings (convenience wrapper)."""
-    return json.dumps(pricing.search_sold_listings(_get_client(), query=query))
+def search_sold_listings(  # noqa: PLR0913
+    query: str,
+    *,
+    category_uuid: str | None = None,
+    condition: str | None = None,
+    price_min: str | None = None,
+    price_max: str | None = None,
+    make: str | None = None,
+    model: str | None = None,
+    year: str | None = None,
+    sort: str | None = None,
+    per_page: int | None = None,
+) -> str:
+    """Search recently sold listings. Convenience wrapper with state=sold forced."""
+    return json.dumps(
+        pricing.search_sold_listings(
+            _get_client(),
+            query=query,
+            category_uuid=category_uuid,
+            condition=condition,
+            price_min=price_min,
+            price_max=price_max,
+            make=make,
+            model=model,
+            year=year,
+            sort=sort,
+            per_page=per_page,
+        )
+    )
 
 
 @mcp.tool()
@@ -177,9 +205,53 @@ def create_listing(  # noqa: PLR0913
 
 
 @mcp.tool()
-def update_listing(listing_id: int, **kwargs: Any) -> str:  # noqa: ANN401
+def update_listing(  # noqa: PLR0913
+    listing_id: int,
+    *,
+    make: str | None = None,
+    model: str | None = None,
+    condition_uuid: str | None = None,
+    price_amount: str | None = None,
+    price_currency: str | None = None,
+    category_uuids: list[str] | None = None,
+    description: str | None = None,
+    photos: list[str] | None = None,
+    shipping_profile_id: int | None = None,
+    sku: str | None = None,
+    year: str | None = None,
+    finish: str | None = None,
+    offers_enabled: bool | None = None,
+    has_inventory: bool | None = None,
+    inventory: int | None = None,
+    videos: list[str] | None = None,
+    upc: str | None = None,
+    upc_does_not_apply: bool | None = None,
+) -> str:
     """Update an existing Reverb listing."""
-    return json.dumps(listings.update_listing(_get_client(), listing_id=listing_id, **kwargs))
+    return json.dumps(
+        listings.update_listing(
+            _get_client(),
+            listing_id=listing_id,
+            make=make,
+            model=model,
+            condition_uuid=condition_uuid,
+            price_amount=price_amount,
+            price_currency=price_currency,
+            category_uuids=category_uuids,
+            description=description,
+            photos=photos,
+            shipping_profile_id=shipping_profile_id,
+            sku=sku,
+            year=year,
+            finish=finish,
+            offers_enabled=offers_enabled,
+            has_inventory=has_inventory,
+            inventory=inventory,
+            videos=videos,
+            upc=upc,
+            upc_does_not_apply=upc_does_not_apply,
+        )
+    )
 
 
 @mcp.tool()
@@ -268,6 +340,26 @@ def create_sale(
     """Create a sale on a listing."""
     return json.dumps(
         listings.create_sale(_get_client(), listing_id=listing_id, percentage=percentage, sale_price=sale_price)
+    )
+
+
+@mcp.tool()
+def send_direct_offer(
+    listing_id: int,
+    price_amount: str,
+    price_currency: str,
+    *,
+    shipping_amount: str | None = None,
+) -> str:
+    """Send a seller-initiated direct offer to a potential buyer."""
+    return json.dumps(
+        listings.send_direct_offer(
+            _get_client(),
+            listing_id=listing_id,
+            price_amount=price_amount,
+            price_currency=price_currency,
+            shipping_amount=shipping_amount,
+        )
     )
 
 
@@ -543,6 +635,23 @@ def competitive_analysis(make: str, model: str) -> str:
 # Entry Point
 
 
+def _configure_logging() -> None:
+    """Configure stdlib logging for the MCP server.
+
+    All output goes to stderr to avoid polluting the stdio JSON-RPC stream.
+    Level is controlled by the LOG_LEVEL environment variable (default: info).
+    """
+    level_name = config.LOG_LEVEL.upper()
+    level = getattr(logging, level_name, logging.INFO)
+    logging.basicConfig(
+        level=level,
+        stream=sys.stderr,
+        format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
+        datefmt="%Y-%m-%dT%H:%M:%S",
+    )
+
+
 def main() -> None:
     """CLI entry point for the MCP server."""
+    _configure_logging()
     mcp.run()
