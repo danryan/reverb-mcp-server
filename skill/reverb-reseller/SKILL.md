@@ -16,7 +16,7 @@ description: >
 
 You have access to the `reverb-mcp-server`, which provides tools for managing a Reverb.com seller account. Tools are organized into groups:
 
-- **Listings**: create, update, publish, end, delete drafts, manage images, bump, create sales
+- **Listings**: create, update, publish, end, delete drafts, manage images, bump, create sales, send direct offers
 - **Orders**: view orders, mark shipped/picked up
 - **Pricing**: search active/sold listings, price guide data, find arbitrage deals, scan own listings for underpricing
 - **Negotiations**: view and respond to offers
@@ -78,6 +78,8 @@ When evaluating an incoming offer:
    - **<70% of ask** → recommend **reject** or hold firm
 4. If the item has been listed >30 days, reduce thresholds by 5% (more flexibility for stale listings).
 5. Present the analysis with the recommendation and reasoning.
+
+To send an outgoing offer to a buyer (proactive offer): call `send_direct_offer` with `listing_id` and `price`. Optionally include `shipping` to offer free shipping as an incentive.
 
 ## Post-Sale Workflow
 
