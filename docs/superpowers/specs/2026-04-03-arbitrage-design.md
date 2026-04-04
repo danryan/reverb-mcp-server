@@ -17,27 +17,30 @@ The skill file (`skill/reverb-reseller/SKILL.md`) gets a new "Arbitrage & Deal F
 
 **Arguments:**
 
-| Name | Type | Required | Default |
-|---|---|---|---|
-| `query` | string | yes | -- |
-| `max_price` | string (USD) | no | none |
-| `min_discount_pct` | int | no | 15 |
+| Name | Type | Required | Default | Notes |
+|---|---|---|---|---|
+| `query` | string | yes | -- | Search query (e.g. "Roland JX-08") |
+| `max_price` | string (USD) | no | none | Upper bound on active listing price |
+| `condition` | string | no | none | Filter active listings and sold comps to a specific condition (e.g. "Excellent") |
+| `min_discount_pct` | int | no | 15 | Minimum % below median sold to include in results |
 
 **Workflow:**
 
-1. Call `search_listings(query, state=live, price_max=max_price)` for active listings.
-2. Call `search_sold_listings(query)` for recent sold prices.
+1. Call `search_listings(query, state=live, price_max=max_price, condition=condition)` for active listings.
+2. Call `search_sold_listings(query, condition=condition)` for recent sold prices with matching condition.
 3. Call `get_price_guide(query)` for the estimated range.
 4. Compute median of the last 10 sold prices. If fewer than 5 sold comps exist, note the thin market and proceed with a warning.
 5. For each active listing compute `discount_pct = (median - list_price) / median * 100`.
 6. Filter to listings where `discount_pct >= min_discount_pct`.
-7. For each candidate compute `estimated_profit = median * 0.923 - list_price` (resold at median after ~7.7% fees).
+7. For each candidate compute `estimated_profit = median * 0.923 - list_price` (resold at median after ~7.7% Reverb fees). This is a conservative estimate -- it assumes you pay full asking price; actual profit will be higher if you negotiate the purchase down.
 8. Rank by `estimated_profit` descending.
-9. Present a table: title, list price, median sold, discount %, estimated profit, Reverb URL.
+9. Present a table: title, condition, list price, median sold, discount %, estimated profit, Reverb URL.
+10. If no listings pass the filter, report "No deals found for [query] at [min_discount_pct]% discount threshold" and suggest lowering the threshold or broadening the condition filter.
 
 **Caveats to surface:**
 
-- Condition differences between the active listing and sold comps affect reliability.
+- Profit estimate assumes purchase at full asking price -- actual profit is higher if negotiated down.
+- If `condition` is not specified, sold comps may mix conditions and skew the median.
 - High-shipping-weight items (large cabs, pianos) have lower effective profit after freight.
 - Thin sold history (< 5 comps) means the median is unreliable -- flag explicitly.
 
@@ -49,24 +52,29 @@ The skill file (`skill/reverb-reseller/SKILL.md`) gets a new "Arbitrage & Deal F
 
 **Arguments:**
 
-| Name | Type | Required | Default |
-|---|---|---|---|
-| `category` | string | no | none |
+| Name | Type | Required | Default | Notes |
+|---|---|---|---|---|
+| `category` | string | no | none | Filter by category name (case-insensitive) to scope the scan |
+| `min_gap_pct` | int | no | 10 | Flag listings priced more than this % below median sold |
 
 **Workflow:**
 
 1. Call `find_my_listings(state=live)` to get all active listings.
 2. If `category` provided, filter results by category name (case-insensitive).
-3. For each listing call `search_sold_listings(query=make + " " + model)`.
-4. Compute median sold price from results.
-5. Flag listings where `list_price < median * 0.90` (more than 10% below market).
-6. For each flagged listing compute the gap and suggested price (`median * 0.95`).
-7. Present a table: title, current price, median sold, gap amount, suggested price.
+3. For each listing: build the sold comps query using `make + " " + model` if both fields are present; fall back to `title` if either is blank.
+4. Call `search_sold_listings(query)` for each listing. Results are cached -- repeated calls for the same make+model hit the cache; first run across many unique models will make one API call per unique model.
+5. Compute median sold price from results. Skip the listing if fewer than 3 sold comps exist (note as "insufficient data").
+6. Flag listings where `list_price < median * (1 - min_gap_pct / 100)`.
+7. For each flagged listing compute the gap and suggested price (`median * 0.95`).
+8. Include days-on-market (today minus `published_at`) in the output.
+9. Present a table: title, current price, median sold, gap amount, suggested price, days on market.
+10. After the table, note: listings flagged that have been live > 30 days may have a demand problem rather than a pricing problem -- consider condition, description quality, and photos before repricing.
 
 **Caveats to surface:**
 
-- Condition differences can make median comparisons misleading -- note if the listing condition differs significantly from typical sold comps.
-- If a listing has been live > 30 days and is already at market, that signals a demand problem, not a pricing problem.
+- Condition differences can skew the median -- if your listing is in worse condition than typical sold comps, the suggested price may be too high.
+- First run with many listings makes one `search_sold_listings` API call per unique make+model. Subsequent runs are served from cache.
+- Use `category` to scope the scan if you have many listings, to reduce first-run API call volume.
 
 ---
 
@@ -78,17 +86,20 @@ Add a new **Section 8: Arbitrage & Deal Finding** covering:
 
 - When to use `find_arbitrage_deals` vs `scan_my_listings_for_underpricing`
 - How to interpret results (profit estimates are pre-shipping-label; adjust for heavy items)
+- Tip: always pass `condition` to `find_arbitrage_deals` for apples-to-apples comps
 - Thin market warning (< 5 sold comps = proceed with caution)
-- Condition mismatch warning (compare like for like where possible)
+- Demand vs pricing problem distinction (listings live > 30 days at market price)
 
 ### `skill/reverb-reseller/references/arbitrage.md`
 
 New reference file covering:
 
 - Fee math for buy-resell: `estimated_profit = median_sold * 0.923 - purchase_price`
+- Why the estimate is conservative: assumes full ask; negotiating purchase price improves margin
 - Condition adjustment multipliers (from `pricing_strategy.md`): Mint ~1.15x, Good ~0.85x
-- How to handle thin markets
-- When to skip a deal: < 5 sold comps, condition mismatch, high-freight items, < $20 estimated profit
+- How to handle thin markets (< 5 comps: widen query, remove condition filter, check price guide)
+- When to skip a deal: < 5 sold comps with no fallback, condition mismatch unresolvable, high-freight items, < $20 estimated profit
+- Caching behavior: `search_sold_listings` is cached per query; first-run cost is one call per unique make+model
 - Seasonal timing notes (Nov-Dec peak affects both buy and sell prices)
 
 ## Out of Scope
