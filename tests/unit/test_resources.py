@@ -1,23 +1,12 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
-from typing import Any
-from unittest.mock import MagicMock
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
-FIXTURES_DIR = Path(__file__).parent.parent / "fixtures"
-
-
-def _load_fixture(name: str) -> dict[str, Any]:
-    with (FIXTURES_DIR / name).open() as f:
-        return json.load(f)
-
-
-@pytest.fixture
-def mock_client():
-    return MagicMock()
+if TYPE_CHECKING:
+    from unittest.mock import MagicMock
 
 
 class TestListResources:
@@ -38,7 +27,7 @@ class TestListResources:
 class TestReadShopProfile:
     """Tests for reading shop profile resource."""
 
-    def test_read_shop_profile(self, mock_client) -> None:
+    def test_read_shop_profile(self, mock_client: MagicMock) -> None:
         mock_client.get.return_value = {"id": 1, "name": "Test Shop"}
 
         from reverb_mcp.resources.provider import read_resource
@@ -51,8 +40,8 @@ class TestReadShopProfile:
 class TestReadReferenceResources:
     """Tests for reading cached reference resources."""
 
-    def test_read_conditions(self, mock_client) -> None:
-        mock_client.get.return_value = _load_fixture("conditions.json")
+    def test_read_conditions(self, mock_client: MagicMock, conditions_response: dict[str, Any]) -> None:
+        mock_client.get.return_value = conditions_response
 
         from reverb_mcp.resources.provider import read_resource
 
@@ -60,8 +49,8 @@ class TestReadReferenceResources:
         parsed = json.loads(content)
         assert "conditions" in parsed
 
-    def test_read_categories(self, mock_client) -> None:
-        mock_client.get.return_value = _load_fixture("categories.json")
+    def test_read_categories(self, mock_client: MagicMock, categories_response: dict[str, Any]) -> None:
+        mock_client.get.return_value = categories_response
 
         from reverb_mcp.resources.provider import read_resource
 
@@ -69,8 +58,8 @@ class TestReadReferenceResources:
         parsed = json.loads(content)
         assert "categories" in parsed
 
-    def test_read_shipping_regions(self, mock_client) -> None:
-        mock_client.get.return_value = _load_fixture("shipping_regions.json")
+    def test_read_shipping_regions(self, mock_client: MagicMock, shipping_regions_response: dict[str, Any]) -> None:
+        mock_client.get.return_value = shipping_regions_response
 
         from reverb_mcp.resources.provider import read_resource
 
@@ -78,7 +67,7 @@ class TestReadReferenceResources:
         parsed = json.loads(content)
         assert "shipping_regions" in parsed
 
-    def test_unknown_uri_raises(self, mock_client) -> None:
+    def test_unknown_uri_raises(self, mock_client: MagicMock) -> None:
         from reverb_mcp.resources.provider import read_resource
 
         with pytest.raises(ValueError, match="Unknown resource"):

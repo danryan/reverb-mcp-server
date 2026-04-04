@@ -1,15 +1,6 @@
 from __future__ import annotations
 
-from unittest.mock import MagicMock
-
-import pytest
-
 from reverb_mcp.exceptions import ReverbAPIError
-
-
-@pytest.fixture
-def mock_client():
-    return MagicMock()
 
 
 class TestGetShop:

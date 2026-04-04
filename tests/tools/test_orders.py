@@ -1,30 +1,11 @@
 from __future__ import annotations
 
-import json
-from pathlib import Path
-from typing import Any
-from unittest.mock import MagicMock
-
-import pytest
+from typing import TYPE_CHECKING, Any
 
 from reverb_mcp.exceptions import ReverbAPIError
 
-FIXTURES_DIR = Path(__file__).parent.parent / "fixtures"
-
-
-def _load_fixture(name: str) -> dict[str, Any]:
-    with (FIXTURES_DIR / name).open() as f:
-        return json.load(f)
-
-
-@pytest.fixture
-def mock_client():
-    return MagicMock()
-
-
-@pytest.fixture
-def order_data():
-    return _load_fixture("order.json")
+if TYPE_CHECKING:
+    from unittest.mock import MagicMock
 
 
 class TestGetOrders:
@@ -80,8 +61,8 @@ class TestGetOrdersAwaitingShipment:
 class TestGetOrder:
     """Tests for get_order tool."""
 
-    def test_success(self, mock_client, order_data) -> None:
-        mock_client.get.return_value = order_data
+    def test_success(self, mock_client: MagicMock, order_response: dict[str, Any]) -> None:
+        mock_client.get.return_value = order_response
 
         from reverb_mcp.tools.orders import get_order
 

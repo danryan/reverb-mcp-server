@@ -1,30 +1,13 @@
 from __future__ import annotations
 
-import json
-from pathlib import Path
-from typing import Any
-from unittest.mock import MagicMock
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
 from reverb_mcp.exceptions import ReverbValidationError
 
-FIXTURES_DIR = Path(__file__).parent.parent / "fixtures"
-
-
-def _load_fixture(name: str) -> dict[str, Any]:
-    with (FIXTURES_DIR / name).open() as f:
-        return json.load(f)
-
-
-@pytest.fixture
-def mock_client():
-    return MagicMock()
-
-
-@pytest.fixture
-def listing_data():
-    return _load_fixture("listing.json")
+if TYPE_CHECKING:
+    from unittest.mock import MagicMock
 
 
 class TestCreateListing:
@@ -102,8 +85,8 @@ class TestCreateListing:
 class TestUpdateListing:
     """Tests for update_listing tool."""
 
-    def test_success(self, mock_client, listing_data) -> None:
-        mock_client.put.return_value = listing_data
+    def test_success(self, mock_client: MagicMock, listing_response: dict[str, Any]) -> None:
+        mock_client.put.return_value = listing_response
 
         from reverb_mcp.tools.listings import update_listing
 
@@ -125,8 +108,8 @@ class TestUpdateListing:
 class TestPublishListing:
     """Tests for publish_listing tool."""
 
-    def test_success(self, mock_client, listing_data) -> None:
-        mock_client.put.return_value = listing_data
+    def test_success(self, mock_client: MagicMock, listing_response: dict[str, Any]) -> None:
+        mock_client.put.return_value = listing_response
 
         from reverb_mcp.tools.listings import publish_listing
 
@@ -163,8 +146,8 @@ class TestEndListing:
 class TestGetListing:
     """Tests for get_listing tool."""
 
-    def test_success(self, mock_client, listing_data) -> None:
-        mock_client.get.return_value = listing_data
+    def test_success(self, mock_client: MagicMock, listing_response: dict[str, Any]) -> None:
+        mock_client.get.return_value = listing_response
 
         from reverb_mcp.tools.listings import get_listing
 
