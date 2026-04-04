@@ -488,3 +488,33 @@ class TestFindDeals:
         assert result["success"] is True
         for deal in result["data"]["deals"]:
             assert deal["no_comps"] is False
+
+    def test_comped_deals_precede_no_comps_entries_in_mixed_result(
+        self, mock_client: MagicMock, mocker: MockerFixture
+    ) -> None:
+        """In a mixed result, comped deals (no_comps=False) appear before thin-market entries (no_comps=True)."""
+        active = [
+            self._listing(1, "Make Noise", "Morphagene", "350.00"),
+            self._listing(2, "Obscure", "Module", "100.00"),
+        ]
+        no_data = {"success": True, "data": {"estimated_value": None}, "error": None}
+
+        mocker.patch("reverb_mcp.tools.pricing.search_listings", return_value=self._ok(active))
+        mocker.patch(
+            "reverb_mcp.tools.pricing.get_price_guide",
+            side_effect=[self._price_guide("460.00"), no_data],
+        )
+
+        from reverb_mcp.tools.pricing import find_deals
+
+        result = find_deals(mock_client, category_uuid="uuid")
+
+        assert result["success"] is True
+        deals = result["data"]["deals"]
+        assert len(deals) == 2
+        # comped deal first
+        assert deals[0]["no_comps"] is False
+        assert deals[0]["make"] == "Make Noise"
+        # thin-market entry second
+        assert deals[1]["no_comps"] is True
+        assert deals[1]["make"] == "Obscure"
