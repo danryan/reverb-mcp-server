@@ -206,12 +206,19 @@ def find_my_listings(
     sku: str | None = None,
     state: str | None = None,
     query: str | None = None,
-    page: int | None = None,
     per_page: int | None = None,
+    force_refresh: bool = False,
 ) -> str:
-    """Fetch your own listings. Defaults to state=all."""
+    """Fetch your own listings. Defaults to state=all. Set force_refresh=true to bypass cache."""
     return json.dumps(
-        listings.find_my_listings(_get_client(), sku=sku, state=state, query=query, page=page, per_page=per_page)
+        listings.find_my_listings(  # type: ignore[call-arg]  # force_refresh is popped by make_cached wrapper
+            _get_client(),
+            sku=sku,
+            state=state,
+            query=query,
+            per_page=per_page,
+            force_refresh=force_refresh,
+        )
     )
 
 
