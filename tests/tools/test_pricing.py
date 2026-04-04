@@ -299,3 +299,144 @@ class TestFindDeals:
         # Braids profit: 500*0.923-200=261.5 > Morphagene: 400*0.923-300=69.2
         assert deals[0]["make"] == "Mutable Instruments"
         assert deals[1]["make"] == "Make Noise"
+
+    def test_same_make_filter_excludes_accessories(self, mock_client: MagicMock, mocker: MockerFixture) -> None:
+        """Comps from different makes (stands, accessories, clones) must be excluded."""
+        active = [self._listing(1, "Make Noise", "Strega", "350.00")]
+        comps_with_noise = [
+            # Real comps - same make
+            self._listing(10, "Make Noise", "Strega", "500.00"),
+            self._listing(11, "Make Noise", "Strega", "510.00"),
+            self._listing(12, "Make Noise", "Strega", "490.00"),
+            self._listing(13, "Make Noise", "Strega", "505.00"),
+            self._listing(14, "Make Noise", "Strega", "495.00"),
+            # Accessories and stands - different make, should be excluded
+            self._listing(20, "st3nD", "STAND for MAKE NOISE 0-COAST / STREGA", "22.00"),
+            self._listing(21, "st3nD", "DOUBLE STAND for MAKE NOISE 0-COAST / STREGA", "42.00"),
+            self._listing(22, "DIY", "Strega clone", "150.00"),
+        ]
+
+        mocker.patch("reverb_mcp.tools.pricing.search_listings", return_value=self._ok(active))
+        mocker.patch("reverb_mcp.tools.pricing.search_sold_listings", return_value=self._ok(comps_with_noise))
+
+        from reverb_mcp.tools.pricing import find_deals
+
+        result = find_deals(mock_client, category_uuid="uuid")
+
+        assert result["success"] is True
+        assert len(result["data"]["deals"]) == 1
+        deal = result["data"]["deals"][0]
+        # Median should be ~500 (only Make Noise comps), not skewed by $22 stands
+        assert deal["median_sold"] > 400.0
+        assert deal["comps_count"] == 5  # only same-make comps counted
+
+    def test_listings_without_make_or_model_skipped(self, mock_client: MagicMock, mocker: MockerFixture) -> None:
+        """Listings missing make or model field must be silently skipped."""
+        active = [
+            self._listing(1, "Make Noise", "Morphagene", "350.00"),
+            {**self._listing(2, "", "Morphagene", "300.00")},   # empty make
+            {**self._listing(3, "Make Noise", "", "300.00")},    # empty model
+        ]
+        comps = [self._listing(10 + i, "Make Noise", "Morphagene", "460.00") for i in range(6)]
+
+        mocker.patch("reverb_mcp.tools.pricing.search_listings", return_value=self._ok(active))
+        mocker.patch("reverb_mcp.tools.pricing.search_sold_listings", return_value=self._ok(comps))
+
+        from reverb_mcp.tools.pricing import find_deals
+
+        result = find_deals(mock_client, category_uuid="uuid")
+
+        assert result["success"] is True
+        assert result["data"]["total_scanned"] == 3
+        # Only the valid listing produces a deal; invalid ones silently dropped
+        assert len(result["data"]["deals"]) == 1
+
+    def test_multiple_listings_same_make_model_one_comp_fetch(
+        self, mock_client: MagicMock, mocker: MockerFixture
+    ) -> None:
+        """Two active listings with the same make+model must share a single comp fetch."""
+        active = [
+            self._listing(1, "Intellijel", "Sealegs", "320.00"),
+            self._listing(2, "Intellijel", "Sealegs", "310.00"),
+        ]
+        comps = [self._listing(10 + i, "Intellijel", "Sealegs", "420.00") for i in range(6)]
+
+        mock_search = mocker.patch("reverb_mcp.tools.pricing.search_listings", return_value=self._ok(active))
+        mock_comps = mocker.patch("reverb_mcp.tools.pricing.search_sold_listings", return_value=self._ok(comps))
+
+        from reverb_mcp.tools.pricing import find_deals
+
+        result = find_deals(mock_client, category_uuid="uuid")
+
+        assert result["success"] is True
+        assert len(result["data"]["deals"]) == 2
+        # Only one comp fetch despite two active listings
+        mock_comps.assert_called_once()
+        mock_search.assert_called_once()
+
+    def test_per_item_comps_failure_skips_item(self, mock_client: MagicMock, mocker: MockerFixture) -> None:
+        """A comps fetch failure for one make+model skips that item without failing overall."""
+        active = [
+            self._listing(1, "Make Noise", "Morphagene", "300.00"),
+            self._listing(2, "Mutable Instruments", "Braids", "200.00"),
+        ]
+        comps_ok = [self._listing(10 + i, "Mutable Instruments", "Braids", "500.00") for i in range(6)]
+        comps_err = {"success": False, "data": {}, "error": {"code": "api_error", "message": "timeout"}}
+
+        mocker.patch("reverb_mcp.tools.pricing.search_listings", return_value=self._ok(active))
+        mocker.patch(
+            "reverb_mcp.tools.pricing.search_sold_listings",
+            side_effect=[comps_err, self._ok(comps_ok)],
+        )
+
+        from reverb_mcp.tools.pricing import find_deals
+
+        result = find_deals(mock_client, category_uuid="uuid")
+
+        assert result["success"] is True
+        # Morphagene skipped (comps failed), Braids returned as deal
+        assert len(result["data"]["deals"]) == 1
+        assert result["data"]["deals"][0]["make"] == "Mutable Instruments"
+
+    def test_result_metadata_fields(self, mock_client: MagicMock, mocker: MockerFixture) -> None:
+        """total_scanned, total_deals, and skipped_thin_market are present and accurate."""
+        active = [
+            self._listing(1, "Make Noise", "Morphagene", "300.00"),  # deal
+            self._listing(2, "Obscure", "Module", "100.00"),          # thin market
+        ]
+        morphagene_comps = [self._listing(10 + i, "Make Noise", "Morphagene", "450.00") for i in range(6)]
+        obscure_comps = [self._listing(20, "Obscure", "Module", "200.00")]  # only 1 comp
+
+        mocker.patch("reverb_mcp.tools.pricing.search_listings", return_value=self._ok(active))
+        mocker.patch(
+            "reverb_mcp.tools.pricing.search_sold_listings",
+            side_effect=[self._ok(morphagene_comps), self._ok(obscure_comps)],
+        )
+
+        from reverb_mcp.tools.pricing import find_deals
+
+        result = find_deals(mock_client, category_uuid="uuid")
+
+        assert result["success"] is True
+        data = result["data"]
+        assert data["total_scanned"] == 2
+        assert data["total_deals"] == 1
+        assert data["skipped_thin_market"] == 1
+
+    def test_condition_passed_to_both_searches(self, mock_client: MagicMock, mocker: MockerFixture) -> None:
+        """condition param must be forwarded to both search_listings and search_sold_listings."""
+        active = [self._listing(1, "Make Noise", "Morphagene", "350.00", condition="Excellent")]
+        comps = [self._listing(10 + i, "Make Noise", "Morphagene", "460.00") for i in range(6)]
+
+        mock_search = mocker.patch("reverb_mcp.tools.pricing.search_listings", return_value=self._ok(active))
+        mock_comps = mocker.patch("reverb_mcp.tools.pricing.search_sold_listings", return_value=self._ok(comps))
+
+        from reverb_mcp.tools.pricing import find_deals
+
+        find_deals(mock_client, category_uuid="uuid", condition="excellent")
+
+        _, search_kwargs = mock_search.call_args
+        assert search_kwargs.get("condition") == "excellent"
+
+        _, comps_kwargs = mock_comps.call_args
+        assert comps_kwargs.get("condition") == "excellent"
