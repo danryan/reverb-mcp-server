@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import sys
 from unittest.mock import patch
 
 import pytest
@@ -19,13 +20,12 @@ class TestConfig:
             assert config_mod.REVERB_API_TOKEN == "test-token-123"
 
     def test_missing_token_raises_key_error(self) -> None:
-        with patch.dict("os.environ", {}, clear=True):
-            from importlib import reload
-
-            import reverb_mcp.config as config_mod
+        sys.modules.pop("reverb_mcp.config", None)
+        with patch("dotenv.load_dotenv"), patch.dict("os.environ", {}, clear=True):
+            from importlib import import_module
 
             with pytest.raises(KeyError):
-                reload(config_mod)
+                import_module("reverb_mcp.config")
 
     def test_sandbox_env_sets_sandbox_url(self) -> None:
         env = {"REVERB_API_TOKEN": "tok", "REVERB_ENV": "sandbox"}
