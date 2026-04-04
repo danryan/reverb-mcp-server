@@ -19,7 +19,7 @@ Note: apply to mixed-condition medians to estimate value at a specific condition
 
 ## Handling Thin Markets
 
-A thin market has fewer than 5 sold comps -- the median is unreliable. Steps:
+A thin market has fewer than 5 sold comps; the median is unreliable. Steps:
 
 1. Widen the query.
 2. Remove condition filter and apply a multiplier.

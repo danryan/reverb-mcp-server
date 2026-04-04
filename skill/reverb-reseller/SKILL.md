@@ -154,7 +154,7 @@ Two prompts are available for identifying pricing opportunities:
 Use when you want to buy underpriced gear and resell at market. Two modes:
 
 - **Keyword mode**: provide `query` (e.g. "Roland JX-08"). Runs one shared sold comps search, fast.
-- **Category browse mode**: provide `category_uuid` (or category name -- it resolves automatically). Scans newest listings in the category, per-item sold comps.
+- **Category browse mode**: provide `category_uuid` (or category name; it resolves automatically). Scans newest listings in the category, per-item sold comps.
 
 Tips:
 
@@ -168,7 +168,7 @@ Use when you want to audit your own active listings. Flags listings priced more 
 
 Tips:
 
-- Use `category=` to scope the scan when you have many listings -- reduces first-run API call volume.
+- Use `category=` to scope the scan when you have many listings to reduce first-run API call volume.
 - A listing flagged that has been live > 30 days may have a demand problem (condition, photos, description) rather than a pricing problem.
 - Profit estimates are pre-shipping-label. Adjust for heavy items manually.
 
