@@ -23,6 +23,9 @@
 | `search_listings` | GET | `/listings` | `query` | `category_uuid`, `condition`, `price_min`, `price_max`, `make`, `model`, `year`, `sort`, `state`, `page`, `per_page` |
 | `search_sold_listings` | GET | `/listings` | `query` | same as above (state forced to sold) |
 | `get_price_guide` | GET | `/comparison_shopping` | `query` | — |
+| `find_deals` | — | (composite) | `query` or `category_uuid` | `max_price`, `condition`, `min_discount_pct` (default 15), `min_profit_usd` (default 20) |
+
+`find_deals` is a composite tool -- it fetches active listings, runs price guide lookups per make+model, and returns items priced below market median ranked by estimated profit. At least one of `query` or `category_uuid` is required.
 
 ## Orders
 
