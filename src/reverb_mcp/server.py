@@ -153,6 +153,39 @@ def get_price_guide(query: str) -> str:
     return json.dumps(pricing.get_price_guide(_get_client(), query=query))
 
 
+@mcp.tool()
+def find_deals(  # noqa: PLR0913
+    *,
+    category_uuid: str | None = None,
+    query: str | None = None,
+    max_price: str | None = None,
+    condition: str | None = None,
+    min_discount_pct: int = 15,
+    min_profit_usd: float = 20.0,
+    min_comps: int = 5,
+) -> str:
+    """Find underpriced listings by comparing active prices to recent sold medians.
+
+    Scans active listings in a category or keyword search, fetches sold comps
+    per unique make+model, and returns items priced below market median, ranked
+    by estimated profit after fees.
+
+    At least one of query or category_uuid is required.
+    """
+    return json.dumps(
+        pricing.find_deals(
+            _get_client(),
+            category_uuid=category_uuid,
+            query=query,
+            max_price=max_price,
+            condition=condition,
+            min_discount_pct=min_discount_pct,
+            min_profit_usd=min_profit_usd,
+            min_comps=min_comps,
+        )
+    )
+
+
 # Listing Tools
 
 

@@ -9,6 +9,8 @@ from reverb_mcp.exceptions import ReverbAPIError
 if TYPE_CHECKING:
     from unittest.mock import MagicMock
 
+    from pytest_mock import MockerFixture
+
 
 @pytest.fixture(autouse=True)
 def clear_pricing_cache() -> None:
@@ -161,3 +163,139 @@ class TestGetPriceGuide:
         get_price_guide(mock_client, query="Juno")
         get_price_guide(mock_client, query="Juno")
         mock_client.get.assert_called_once()
+
+
+class TestFindDeals:
+    """Tests for find_deals tool."""
+
+    @staticmethod
+    def _listing(
+        id_: int,
+        make: str,
+        model: str,
+        price: str,
+        condition: str = "Excellent",
+    ) -> dict[str, Any]:
+        return {
+            "id": id_,
+            "make": make,
+            "model": model,
+            "title": f"{make} {model}",
+            "condition": {"display_name": condition, "uuid": "df268ad1"},
+            "price": {"amount": price, "currency": "USD"},
+            "inventory": 1,
+            "state": {"slug": "live"},
+            "slug": f"{make}-{model}-{id_}".lower().replace(" ", "-"),
+        }
+
+    @staticmethod
+    def _ok(listings: list[dict[str, Any]]) -> dict[str, Any]:
+        return {"success": True, "data": {"listings": listings, "total": len(listings)}, "error": None}
+
+    def test_success_returns_deal(self, mock_client: MagicMock, mocker: MockerFixture) -> None:
+        active = [self._listing(1, "Make Noise", "Morphagene", "350.00")]
+        comps = [self._listing(10 + i, "Make Noise", "Morphagene", str(460 + i * 5)) for i in range(6)]
+
+        mocker.patch("reverb_mcp.tools.pricing.search_listings", return_value=self._ok(active))
+        mocker.patch("reverb_mcp.tools.pricing.search_sold_listings", return_value=self._ok(comps))
+
+        from reverb_mcp.tools.pricing import find_deals
+
+        result = find_deals(mock_client, category_uuid="eurorack-uuid")
+
+        assert result["success"] is True
+        assert len(result["data"]["deals"]) == 1
+        deal = result["data"]["deals"][0]
+        assert deal["list_price"] == 350.0
+        assert deal["discount_pct"] >= 15.0
+        assert deal["est_profit_usd"] >= 20.0
+        assert deal["comps_count"] == 6
+
+    def test_missing_query_and_category_uuid(self, mock_client: MagicMock) -> None:
+        from reverb_mcp.tools.pricing import find_deals
+
+        result = find_deals(mock_client)
+
+        assert result["success"] is False
+        assert result["error"] is not None
+
+    def test_thin_market_skipped(self, mock_client: MagicMock, mocker: MockerFixture) -> None:
+        active = [self._listing(1, "Obscure", "Module", "300.00")]
+        comps = [self._listing(10 + i, "Obscure", "Module", "400.00") for i in range(3)]  # <5
+
+        mocker.patch("reverb_mcp.tools.pricing.search_listings", return_value=self._ok(active))
+        mocker.patch("reverb_mcp.tools.pricing.search_sold_listings", return_value=self._ok(comps))
+
+        from reverb_mcp.tools.pricing import find_deals
+
+        result = find_deals(mock_client, query="Obscure Module")
+
+        assert result["success"] is True
+        assert result["data"]["deals"] == []
+        assert result["data"]["skipped_thin_market"] == 1
+
+    def test_no_deals_above_threshold(self, mock_client: MagicMock, mocker: MockerFixture) -> None:
+        active = [self._listing(1, "Make Noise", "Maths", "255.00")]
+        comps = [self._listing(10 + i, "Make Noise", "Maths", "260.00") for i in range(6)]
+
+        mocker.patch("reverb_mcp.tools.pricing.search_listings", return_value=self._ok(active))
+        mocker.patch("reverb_mcp.tools.pricing.search_sold_listings", return_value=self._ok(comps))
+
+        from reverb_mcp.tools.pricing import find_deals
+
+        result = find_deals(mock_client, query="Make Noise Maths")
+
+        assert result["success"] is True
+        assert result["data"]["deals"] == []
+
+    def test_custom_min_discount_pct(self, mock_client: MagicMock, mocker: MockerFixture) -> None:
+        active = [self._listing(1, "Make Noise", "Maths", "250.00")]
+        comps = [self._listing(10 + i, "Make Noise", "Maths", "278.00") for i in range(6)]  # ~10% below
+
+        mocker.patch("reverb_mcp.tools.pricing.search_listings", return_value=self._ok(active))
+        mocker.patch("reverb_mcp.tools.pricing.search_sold_listings", return_value=self._ok(comps))
+
+        from reverb_mcp.tools.pricing import find_deals
+
+        result_15 = find_deals(mock_client, query="Make Noise Maths", min_discount_pct=15, min_profit_usd=0.0)
+        result_5 = find_deals(mock_client, query="Make Noise Maths", min_discount_pct=5, min_profit_usd=0.0)
+
+        assert result_15["data"]["deals"] == []
+        assert len(result_5["data"]["deals"]) == 1
+
+    def test_active_listings_api_error(self, mock_client: MagicMock, mocker: MockerFixture) -> None:
+        mocker.patch(
+            "reverb_mcp.tools.pricing.search_listings",
+            return_value={"success": False, "data": {}, "error": {"code": "api_error", "message": "failed"}},
+        )
+
+        from reverb_mcp.tools.pricing import find_deals
+
+        result = find_deals(mock_client, category_uuid="uuid")
+
+        assert result["success"] is False
+
+    def test_deals_sorted_by_profit_desc(self, mock_client: MagicMock, mocker: MockerFixture) -> None:
+        active = [
+            self._listing(1, "Make Noise", "Morphagene", "300.00"),
+            self._listing(2, "Mutable Instruments", "Braids", "200.00"),
+        ]
+        morphagene_comps = [self._listing(10 + i, "Make Noise", "Morphagene", "400.00") for i in range(6)]
+        braids_comps = [self._listing(20 + i, "Mutable Instruments", "Braids", "500.00") for i in range(6)]
+
+        mocker.patch("reverb_mcp.tools.pricing.search_listings", return_value=self._ok(active))
+        mocker.patch(
+            "reverb_mcp.tools.pricing.search_sold_listings",
+            side_effect=[self._ok(morphagene_comps), self._ok(braids_comps)],
+        )
+
+        from reverb_mcp.tools.pricing import find_deals
+
+        result = find_deals(mock_client, category_uuid="uuid")
+
+        assert result["success"] is True
+        deals = result["data"]["deals"]
+        assert len(deals) == 2
+        # Braids profit: 500*0.923-200=261.5 > Morphagene: 400*0.923-300=69.2
+        assert deals[0]["make"] == "Mutable Instruments"
+        assert deals[1]["make"] == "Make Noise"
