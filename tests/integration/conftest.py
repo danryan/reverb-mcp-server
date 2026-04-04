@@ -48,7 +48,7 @@ def known_listing_id() -> str:
         price_currency="USD",
     )
     assert result["success"], f"Failed to create fixture listing: {result['error']}"
-    listing_id = str(result["data"]["id"])
+    listing_id = str(result["data"]["listing"]["id"])
     yield listing_id
     # delete_draft returns ToolResult and never raises - check result instead of catching exceptions
     cleanup = listings.delete_draft(client, listing_id=int(listing_id))

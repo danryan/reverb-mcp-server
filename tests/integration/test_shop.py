@@ -52,8 +52,8 @@ async def test_get_feedback_received_returns_list(mcp_client: object) -> None:
     content, _ = await mcp_client.call_tool("get_feedback_received", {})
     data = json.loads(content[0].text)
     assert data["success"] is True
-    assert isinstance(data["data"]["feedback"], list), (
-        f"Expected feedback list in response: {data['data']}"
+    assert isinstance(data["data"]["feedbacks"], list), (
+        f"Expected feedbacks list in response: {data['data']}"
     )
 
 
@@ -62,6 +62,6 @@ async def test_get_feedback_sent_returns_list(mcp_client: object) -> None:
     content, _ = await mcp_client.call_tool("get_feedback_sent", {})
     data = json.loads(content[0].text)
     assert data["success"] is True
-    assert isinstance(data["data"]["feedback"], list), (
-        f"Expected feedback list in response: {data['data']}"
+    assert isinstance(data["data"]["feedbacks"], list), (
+        f"Expected feedbacks list in response: {data['data']}"
     )
