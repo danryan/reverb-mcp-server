@@ -18,6 +18,7 @@ No write-through invalidation. Stale data within the TTL window is acceptable.
 `find_my_listings`, `search_listings`, and `search_sold_listings` currently do single-page fetches. They will be updated to use `paginate_all` internally so the full result set is returned and cached as one entry.
 
 - `page` param is removed from these three functions — it is meaningless when all pages are fetched automatically.
+- `find_my_listings` gains a `force_refresh: bool = False` parameter. When `True`, the cache entry is invalidated before fetching, guaranteeing a fresh result. Use this after mutations (publish, end, delete) when the caller knows their inventory just changed.
 - `per_page` is kept as an efficiency knob controlling API round-trip size (default bumped from 10 to 50). It does not affect total results returned.
 - `paginate_all` gains an optional `max_items: int | None = None` parameter. When set, accumulation stops once that many items have been collected. Used by search tools to cap result size. `find_my_listings` passes `None` (no cap — fetch everything).
 - `get_price_guide` has no pagination; it is cached as a single result.
@@ -36,10 +37,13 @@ Add to `config.py` alongside the existing `CACHE_TTL_HOURS`:
 
 ```python
 SEARCH_CACHE_TTL_MINUTES: int = int(os.getenv("SEARCH_CACHE_TTL_MINUTES", "15"))
+MY_LISTINGS_CACHE_TTL_MINUTES: int = int(os.getenv("MY_LISTINGS_CACHE_TTL_MINUTES", "2"))
 SEARCH_MAX_RESULTS: int = int(os.getenv("SEARCH_MAX_RESULTS", "100"))
 ```
 
 `SEARCH_MAX_RESULTS` caps total items returned by search tools (`search_listings`, `search_sold_listings`). `find_my_listings` has no cap.
+
+`MY_LISTINGS_CACHE_TTL_MINUTES` is kept short (default 2 min) because the seller's own inventory changes frequently.
 
 ## Tools to Cache
 
@@ -48,7 +52,7 @@ SEARCH_MAX_RESULTS: int = int(os.getenv("SEARCH_MAX_RESULTS", "100"))
 | `search_listings` | tools/pricing.py | 15 min | `SEARCH_MAX_RESULTS` (default 100) |
 | `search_sold_listings` | tools/pricing.py | 15 min | `SEARCH_MAX_RESULTS` (default 100) |
 | `get_price_guide` | tools/pricing.py | 15 min | n/a (no pagination) |
-| `find_my_listings` | tools/listings.py | 15 min | none (fetch all) |
+| `find_my_listings` | tools/listings.py | 2 min (separate config) | none (fetch all) |
 
 Reference tools remain at 24h — no changes to `tools/reference.py`.
 
@@ -58,9 +62,9 @@ Reference tools remain at 24h — no changes to `tools/reference.py`.
 |---|---|
 | `src/reverb_mcp/utils/cache.py` | Add `_make_key()` and `make_cached()` |
 | `src/reverb_mcp/utils/pagination.py` | Add `max_items` parameter to `paginate_all` |
-| `src/reverb_mcp/config.py` | Add `SEARCH_CACHE_TTL_MINUTES`, `SEARCH_MAX_RESULTS` |
+| `src/reverb_mcp/config.py` | Add `SEARCH_CACHE_TTL_MINUTES`, `MY_LISTINGS_CACHE_TTL_MINUTES`, `SEARCH_MAX_RESULTS` |
 | `src/reverb_mcp/tools/pricing.py` | Use `paginate_all`, remove `page` param, add `_cache`/`_cached`, decorate 3 functions |
-| `src/reverb_mcp/tools/listings.py` | Use `paginate_all`, remove `page` param, add `_cache`/`_cached`, decorate `find_my_listings` |
+| `src/reverb_mcp/tools/listings.py` | Use `paginate_all`, remove `page` param, add `force_refresh` param, add `_cache`/`_cached`, decorate `find_my_listings` |
 | `tests/utils/test_cache.py` | Tests for `make_cached` and `_make_key` |
 | `tests/utils/test_pagination.py` | Tests for `max_items` behaviour |
 
