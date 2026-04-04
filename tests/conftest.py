@@ -77,3 +77,9 @@ def currencies_response() -> dict[str, Any]:
 def shipping_regions_response() -> dict[str, Any]:
     """Load tests/fixtures/shipping_regions.json."""
     return _load_fixture("shipping_regions.json")
+
+
+@pytest.fixture
+def my_listings_response() -> dict[str, Any]:
+    """Load tests/fixtures/my_listings.json."""
+    return _load_fixture("my_listings.json")

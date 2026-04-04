@@ -180,16 +180,18 @@ class TestFindMyListings:
 
         listings._cache._store.clear()
 
-    def test_success(self, mock_client: MagicMock) -> None:
-        mock_client.get.return_value = {"listings": [], "total": 0, "_links": {}}
+    def test_success(self, mock_client: MagicMock, my_listings_response: dict[str, Any]) -> None:
+        mock_client.get.return_value = my_listings_response
 
         from reverb_mcp.tools.listings import find_my_listings
 
         result = find_my_listings(mock_client)
         assert result["success"] is True
+        assert result["data"]["total"] == 1
+        assert result["data"]["listings"][0]["id"] == 11111
 
-    def test_defaults_to_state_all(self, mock_client: MagicMock) -> None:
-        mock_client.get.return_value = {"listings": [], "total": 0, "_links": {}}
+    def test_defaults_to_state_all(self, mock_client: MagicMock, my_listings_response: dict[str, Any]) -> None:
+        mock_client.get.return_value = my_listings_response
 
         from reverb_mcp.tools.listings import find_my_listings
 
@@ -206,8 +208,8 @@ class TestFindMyListings:
         sig = inspect.signature(find_my_listings)
         assert "page" not in sig.parameters
 
-    def test_second_call_uses_cache(self, mock_client: MagicMock) -> None:
-        mock_client.get.return_value = {"listings": [], "total": 0, "_links": {}}
+    def test_second_call_uses_cache(self, mock_client: MagicMock, my_listings_response: dict[str, Any]) -> None:
+        mock_client.get.return_value = my_listings_response
 
         from reverb_mcp.tools.listings import find_my_listings
 
@@ -215,8 +217,8 @@ class TestFindMyListings:
         find_my_listings(mock_client)
         mock_client.get.assert_called_once()
 
-    def test_force_refresh_bypasses_cache(self, mock_client: MagicMock) -> None:
-        mock_client.get.return_value = {"listings": [], "total": 0, "_links": {}}
+    def test_force_refresh_bypasses_cache(self, mock_client: MagicMock, my_listings_response: dict[str, Any]) -> None:
+        mock_client.get.return_value = my_listings_response
 
         from reverb_mcp.tools.listings import find_my_listings
 

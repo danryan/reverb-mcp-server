@@ -1,0 +1,20 @@
+{
+  "listings": [
+    {
+      "id": 11111,
+      "title": "Roland Juno-106",
+      "make": "Roland",
+      "model": "Juno-106",
+      "condition": {"display_name": "Excellent"},
+      "price": {"amount": "1299.00", "currency": "USD"},
+      "inventory": 1,
+      "state": {"slug": "live"},
+      "created_at": "2024-01-15T10:00:00Z",
+      "published_at": "2024-01-15T10:05:00Z",
+      "slug": "roland-juno-106",
+      "sku": "JUNO-001"
+    }
+  ],
+  "total": 1,
+  "_links": {}
+}
