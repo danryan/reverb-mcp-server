@@ -397,6 +397,8 @@ Every tool function lives in `tools/` and returns `ToolResult`. Each tool receiv
 | `create_sale` | POST | `/my/listings/{listing_id}/sales` | `listing_id` | `percentage`, `sale_price` |
 | `send_direct_offer` | POST | from `_links` | `listing_id`, `price` | `shipping` |
 
+Create and update responses can nest the returned object under `listing`. Retain its ID and report warnings.
+
 When building the create/update payload:
 
 - Wrap `price_amount` and `price_currency` into `{"price": {"amount": "...", "currency": "..."}}`.

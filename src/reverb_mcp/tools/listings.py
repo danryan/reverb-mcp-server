@@ -98,12 +98,19 @@ def create_listing(  # noqa: PLR0913  # many optional listing fields required by
         logger.exception("create_listing failed")
         return error_result("api_error", str(exc))
 
-    return success_result(
-        {
-            **{k: response[k] for k in ("id", "title", "state", "price", "slug") if k in response},
-            "_links": response.get("_links", {}),
-        }
-    )
+    return _write_result(response)
+
+
+def _write_result(response: dict[str, Any]) -> ToolResult:
+    """Reverb wraps writes in a listing envelope. Older responses may be flat."""
+    listing = response.get("listing", response)
+    if not isinstance(listing, dict) or not listing.get("id"):
+        return error_result("api_error", "Reverb returned no listing ID. Check your listings before retrying.")
+    data = {k: listing[k] for k in ("id", "title", "state", "price", "slug") if k in listing}
+    data["_links"] = listing.get("_links", response.get("_links", {}))
+    if response.get("warnings"):
+        data["warnings"] = response["warnings"]
+    return success_result(data)
 
 
 def update_listing(
@@ -123,12 +130,7 @@ def update_listing(
         logger.exception("update_listing failed")
         return error_result("api_error", str(exc))
 
-    return success_result(
-        {
-            **{k: response[k] for k in ("id", "title", "state", "price", "slug") if k in response},
-            "_links": response.get("_links", {}),
-        }
-    )
+    return _write_result(response)
 
 
 def publish_listing(client: ReverbClient, *, listing_id: int) -> ToolResult:
