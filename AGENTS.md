@@ -312,7 +312,7 @@ Single class wrapping `requests.Session`.
 
 - Constructor: set default headers (Authorization, Content-Type, Accept, Accept-Version). Store `base_url` from config.
 - Methods: `get`, `post`, `put`, `delete`. Each takes a path (relative to base_url), optional `params` dict, optional `json` body dict.
-- Every HTTP call goes through `rate_limiter.retry_with_backoff`.
+- Use five-second connect and thirty-second read timeouts. Every HTTP call goes through `rate_limiter.retry_with_backoff`.
 - On non-2xx response, pass through `errors.normalize_error`.
 - Return raw `dict[str, Any]` from `response.json()`.
 

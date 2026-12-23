@@ -88,6 +88,17 @@ class TestReverbClientGet:
         assert result == {"listings": []}
 
 
+def test_timeout_is_normalized(client: tuple[Any, Any]) -> None:
+    import requests
+
+    c, session = client
+    session.request.side_effect = requests.Timeout("network timeout")
+    with pytest.raises(ReverbAPIError):
+        c.get("/shop")
+    assert session.request.call_args.kwargs["timeout"] == (5, 30)
+    session.request.assert_called_once()
+
+
 class TestReverbClientErrors:
     """Test error handling."""
 

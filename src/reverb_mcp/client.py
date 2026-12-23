@@ -62,9 +62,14 @@ class ReverbClient:
         url = self._resolve_url(path)
 
         def do_request() -> requests.Response:
-            return self._session.request(method, url, params=params, json=json_body, allow_redirects=False)
+            return self._session.request(
+                method, url, params=params, json=json_body, allow_redirects=False, timeout=(5, 30)
+            )
 
-        response = retry_with_backoff(do_request)
+        try:
+            response = retry_with_backoff(do_request)
+        except requests.RequestException as exc:
+            raise ReverbAPIError("Reverb request failed. Verify any write before retrying.") from exc
         self._raise_for_status(response)
         return response.json()  # type: ignore[no-any-return]
 
