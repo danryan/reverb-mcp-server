@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-import logging
 import os
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -10,7 +10,9 @@ from reverb_mcp import config
 from reverb_mcp.client import ReverbClient
 from reverb_mcp.tools import listings
 
-_logger = logging.getLogger(__name__)
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+
 _SANDBOX_URL = "https://sandbox.reverb.com/api"
 
 
@@ -39,7 +41,7 @@ def _sandbox_client() -> ReverbClient:
 
 
 @pytest.fixture
-def mcp_client() -> object:
+def mcp_client() -> Iterator[object]:
     """Patch module-level _client with a real ReverbClient for each test.
 
     Mutates server module state directly. Safe because integration tests run
@@ -54,7 +56,7 @@ def mcp_client() -> object:
 
 
 @pytest.fixture(scope="session")
-def known_listing_id() -> str:
+def known_listing_id() -> Iterator[str]:
     """Create a draft listing at session start; delete it at session end."""
     client = _sandbox_client()
     result = listings.create_listing(
@@ -67,11 +69,12 @@ def known_listing_id() -> str:
     )
     assert result["success"], f"Failed to create fixture listing: {result['error']}"
     listing_id = str(result["data"]["id"])
-    yield listing_id
-    # delete_draft returns ToolResult and never raises - check result instead of catching exceptions
-    cleanup = listings.delete_draft(client, listing_id=int(listing_id))
-    if not cleanup["success"]:
-        _logger.warning("Failed to delete fixture listing %s during teardown: %s", listing_id, cleanup.get("error"))
+    try:
+        yield listing_id
+    finally:
+        cleanup = listings.delete_draft(client, listing_id=int(listing_id))
+        if not cleanup["success"]:
+            pytest.fail(f"Could not delete sandbox draft {listing_id}. Check the sandbox shop.")
 
 
 @pytest.fixture

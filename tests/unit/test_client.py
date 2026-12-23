@@ -249,3 +249,26 @@ def test_integration_client_rechecks_destination(fixture_name: str) -> None:
         with pytest.raises(pytest.skip.Exception):
             next(getattr(conftest, fixture_name).__wrapped__())
         request.assert_not_called()
+
+
+@pytest.mark.parametrize("delete_status", [200, 500])
+def test_nested_draft_cleanup_on_fixture_close(delete_status: int) -> None:
+    from tests.integration import conftest
+
+    with (
+        patch.dict("os.environ", REVERB_ENV="sandbox", REVERB_API_TOKEN="mock"),
+        patch.object(conftest.config, "BASE_URL", "https://sandbox.reverb.com/api"),
+        patch.object(conftest.config, "REVERB_ENV", "sandbox"),
+        patch.object(conftest.config, "REVERB_API_TOKEN", "mock"),
+        patch("requests.Session.request") as request,
+    ):
+        request.side_effect = [_make_response(201, {"listing": {"id": 42}}), _make_response(delete_status)]
+        fixture = conftest.known_listing_id.__wrapped__()
+        assert next(fixture) == "42"
+        if delete_status == 500:
+            with pytest.raises(pytest.fail.Exception, match="42"):
+                fixture.close()
+        else:
+            fixture.close()
+        assert request.call_count == 2
+        assert request.call_args.args[:2] == ("DELETE", "https://sandbox.reverb.com/api/listings/42")
