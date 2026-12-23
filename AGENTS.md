@@ -262,7 +262,7 @@ Reverb returns `429` when throttled. No documented numeric limit — be conserva
 
 ### Pagination
 
-HAL-style. Responses include `_links.next.href` and `_links.prev.href` when more pages exist. Follow `_links.next` to paginate. If absent, you are on the last page.
+HAL-style. Responses include `_links.next.href` and `_links.prev.href` when more pages exist. Follow `_links.next` only within the configured API origin. Reject redirects. If absent, you are on the last page.
 
 ### Condition UUIDs
 
@@ -312,9 +312,9 @@ Single class wrapping `requests.Session`.
 
 - Constructor: set default headers (Authorization, Content-Type, Accept, Accept-Version). Store `base_url` from config.
 - Methods: `get`, `post`, `put`, `delete`. Each takes a path (relative to base_url), optional `params` dict, optional `json` body dict.
-- Every HTTP call goes through `rate_limiter.retry_with_backoff`.
+- Use five-second connect and thirty-second read timeouts. Every HTTP call goes through `rate_limiter.retry_with_backoff`.
 - On non-2xx response, pass through `errors.normalize_error`.
-- Return raw `dict[str, Any]` from `response.json()`.
+- Return an empty dict for successful writes without a body, otherwise return the JSON response.
 
 Do not add convenience methods for specific endpoints here. Those belong in `tools/`.
 
@@ -396,6 +396,8 @@ Every tool function lives in `tools/` and returns `ToolResult`. Each tool receiv
 | `bump_listing` | POST | `/my/listings/{listing_id}/bump` | `listing_id` | — |
 | `create_sale` | POST | `/my/listings/{listing_id}/sales` | `listing_id` | `percentage`, `sale_price` |
 | `send_direct_offer` | POST | from `_links` | `listing_id`, `price` | `shipping` |
+
+Create and update responses can nest the returned object under `listing`. Retain its ID and report warnings.
 
 When building the create/update payload:
 
@@ -584,7 +586,7 @@ Test cache:
 
 ### Integration Tests
 
-Mark all with `@pytest.mark.integration`. These hit `sandbox.reverb.com`.
+Mark all with `@pytest.mark.integration`. These require both REVERB_ENV=sandbox and the sandbox API URL. Check the environment and URL again for every integration client. Unit tests must restore configuration and never reload shared settings in place.
 
 - `test_listings.py` — create draft, update it, fetch it, end it, delete it. Full lifecycle.
 - `test_orders.py` — fetch orders (read-only, cannot create orders via API).

@@ -10,6 +10,22 @@ if TYPE_CHECKING:
     from unittest.mock import MagicMock
 
 
+@pytest.mark.parametrize("operation", ["create", "update"])
+def test_write_envelope(mock_client: MagicMock, listing_response: dict[str, Any], operation: str) -> None:
+    from reverb_mcp.tools.listings import create_listing, update_listing
+
+    envelope = {"listing": listing_response, "warnings": ["review"], "errors": []}
+    mock_client.post.return_value = mock_client.put.return_value = envelope
+    if operation == "create":
+        result = create_listing(
+            mock_client, make="Test", model="Smoke", condition_uuid="abc", price_amount="100", price_currency="USD"
+        )
+    else:
+        result = update_listing(mock_client, listing_id=12345, model="Smoke")
+    assert result["data"]["id"] == listing_response["id"]
+    assert result["data"]["warnings"] == ["review"]
+
+
 class TestCreateListing:
     """Tests for create_listing tool."""
 
@@ -499,3 +515,27 @@ class TestSendDirectOffer:
         mock_client.post.side_effect = ReverbMCPError("Error")
         result = send_direct_offer(mock_client, listing_id=12345, price_amount="100.00", price_currency="USD")
         assert result["success"] is False
+
+
+@pytest.mark.parametrize("operation", ["create", "update"])
+@pytest.mark.parametrize("status", [200, 204])
+def test_empty_listing_write_is_unconfirmed(operation: str, status: int, mocker: Any) -> None:
+    from requests import Response
+
+    from reverb_mcp.client import ReverbClient
+    from reverb_mcp.tools.listings import create_listing, update_listing
+
+    response = Response()
+    response.status_code = status
+    request = mocker.patch("requests.Session.request", return_value=response)
+    client = ReverbClient()
+    if operation == "create":
+        result = create_listing(
+            client, make="Test", model="Smoke", condition_uuid="abc", price_amount="100", price_currency="USD"
+        )
+    else:
+        result = update_listing(client, listing_id=42, model="Smoke")
+    request.assert_called_once()
+    assert result["success"] is False
+    assert "listing ID" in result["error"]["message"]
+    assert "before retrying" in result["error"]["message"]

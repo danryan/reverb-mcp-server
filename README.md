@@ -148,6 +148,8 @@ uv run mcp dev src/reverb_mcp/server.py --with-editable .
 
 # run tests
 uv run pytest -m "not integration"
+# Integration checks create a temporary draft. Use a sandbox token and REVERB_ENV=sandbox.
+uv run pytest -m integration --no-cov
 
 # lint + type check
 uv run ruff check . && uv run mypy src/

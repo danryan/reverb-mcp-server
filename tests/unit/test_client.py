@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import sys
+import os
 from typing import Any
 from unittest.mock import MagicMock, patch
 
@@ -22,36 +22,26 @@ def _make_response(status_code: int = 200, json_data: dict[str, Any] | None = No
     return resp
 
 
-def _fresh_client():
-    """Import and instantiate a ReverbClient with a fresh config."""
-    from importlib import reload
-
-    # Force re-import of config and client
-    if "reverb_mcp.config" in sys.modules:
-        import reverb_mcp.config as config_mod
-
-        reload(config_mod)
-    if "reverb_mcp.client" in sys.modules:
-        import reverb_mcp.client as client_mod
-
-        reload(client_mod)
-
-    from reverb_mcp.client import ReverbClient
-
-    return ReverbClient()
+@pytest.fixture(autouse=True)
+def _unit_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Allow standalone client tests to import settings without a real credential."""
+    if "REVERB_API_TOKEN" not in os.environ:
+        monkeypatch.setenv("REVERB_API_TOKEN", "unit-test-only")
+        monkeypatch.setenv("PYTHON_DOTENV_DISABLED", "1")
 
 
 @pytest.fixture
 def client():
-    """Create a ReverbClient with mocked session."""
+    """Patch only the settings this mock needs and restore them on teardown."""
+    from reverb_mcp import config
+    from reverb_mcp.client import ReverbClient
+
     with (
-        patch.dict("os.environ", {"REVERB_API_TOKEN": "test-tok"}),
-        patch("reverb_mcp.client.requests.Session") as mock_session_cls,
+        patch.object(config, "REVERB_API_TOKEN", "test-tok"),
+        patch.object(config, "BASE_URL", "https://api.reverb.com/api"),
+        patch("reverb_mcp.client.requests.Session") as session,
     ):
-        session = MagicMock()
-        mock_session_cls.return_value = session
-        c = _fresh_client()
-        yield c, session
+        yield ReverbClient(), session.return_value
 
 
 class TestReverbClientInit:
@@ -86,6 +76,17 @@ class TestReverbClientGet:
         with patch("reverb_mcp.client.retry_with_backoff", return_value=resp):
             result = c.get("/listings", params={"query": "juno"})
         assert result == {"listings": []}
+
+
+def test_timeout_is_normalized(client: tuple[Any, Any]) -> None:
+    import requests
+
+    c, session = client
+    session.request.side_effect = requests.Timeout("network timeout")
+    with pytest.raises(ReverbAPIError):
+        c.get("/shop")
+    assert session.request.call_args.kwargs["timeout"] == (5, 30)
+    session.request.assert_called_once()
 
 
 class TestReverbClientErrors:
@@ -126,6 +127,16 @@ class TestReverbClientErrors:
             pytest.raises(ReverbAPIError),
         ):
             c.get("/listings")
+
+
+@pytest.mark.parametrize("status", [200, 204])
+def test_empty_write_success(client: tuple[Any, Any], status: int) -> None:
+    c, session = client
+    session.request.return_value = _make_response(status)
+    session.request.return_value.content = b""
+    session.request.return_value.json.side_effect = ValueError("empty")
+    assert c.put("/bump/v2/bids", json_body={"products": [42], "bid": 0.035}) == {}
+    session.request.return_value.json.assert_not_called()
 
 
 class TestReverbClientMethods:
@@ -173,3 +184,100 @@ class TestReverbClientURLResolution:
         resp = _make_response(200, {})
         with patch("reverb_mcp.client.retry_with_backoff", return_value=resp):
             c.get("/api/listings?page=2")
+
+
+def test_integration_guard_rejects_production() -> None:
+    from reverb_mcp import config
+    from tests.integration import conftest
+
+    with (
+        patch.dict("os.environ", REVERB_ENV="production", REVERB_API_TOKEN="mock"),
+        patch.object(config, "BASE_URL", "https://api.reverb.com/api"),
+        pytest.raises(pytest.skip.Exception),
+    ):
+        conftest.require_sandbox_token.__wrapped__()
+
+
+def test_integration_guard_rejects_mismatched_url() -> None:
+    from reverb_mcp import config
+    from tests.integration import conftest
+
+    with (
+        patch.dict("os.environ", REVERB_ENV="sandbox", REVERB_API_TOKEN="mock"),
+        patch.object(config, "BASE_URL", "https://api.reverb.com/api"),
+        pytest.raises(pytest.skip.Exception),
+    ):
+        conftest.require_sandbox_token.__wrapped__()
+
+
+@pytest.mark.parametrize(
+    "path",
+    ["https://sandbox.reverb.com/api/listings", "http://api.reverb.com/api/listings", "//example.com/api/listings"],
+)
+def test_reject_foreign_links(client: tuple[Any, Any], path: str) -> None:
+    c, session = client
+    with pytest.raises(ReverbAPIError):
+        c.get(path)
+    session.request.assert_not_called()
+
+
+def test_no_automatic_redirects(client: tuple[Any, Any]) -> None:
+    c, session = client
+    session.request.return_value = _make_response(302)
+    with pytest.raises(ReverbAPIError):
+        c.get("/listings")
+    assert session.request.call_args.kwargs["allow_redirects"] is False
+
+
+def test_mock_client_restores_sandbox_settings() -> None:
+    from reverb_mcp import config
+
+    with patch.dict(config.__dict__, BASE_URL="https://sandbox.reverb.com/api", REVERB_API_TOKEN="sandbox-test"):
+        fixture = client.__wrapped__()
+        next(fixture)
+        fixture.close()
+        assert config.BASE_URL == "https://sandbox.reverb.com/api"
+        assert config.REVERB_API_TOKEN == "sandbox-test"
+
+
+@pytest.mark.parametrize("fixture_name", ["mcp_client", "known_listing_id"])
+def test_integration_client_rechecks_destination(fixture_name: str) -> None:
+    from reverb_mcp import config
+    from tests.integration import conftest
+
+    with (
+        patch.dict("os.environ", REVERB_ENV="sandbox", REVERB_API_TOKEN="mock"),
+        patch.object(config, "BASE_URL", "https://sandbox.reverb.com/api"),
+        patch.object(config, "REVERB_ENV", "sandbox"),
+        patch.object(config, "REVERB_API_TOKEN", "mock"),
+        patch("requests.Session.request") as request,
+        patch.object(conftest.server_module, "_client", None),
+    ):
+        conftest.require_sandbox_token.__wrapped__()
+        config.BASE_URL = "https://api.reverb.com/api"
+        with pytest.raises(pytest.skip.Exception):
+            next(getattr(conftest, fixture_name).__wrapped__())
+        request.assert_not_called()
+
+
+@pytest.mark.parametrize("delete_status", [200, 500])
+def test_nested_draft_cleanup_on_fixture_close(delete_status: int) -> None:
+    from tests.integration import conftest
+
+    with (
+        patch.dict("os.environ", REVERB_ENV="sandbox", REVERB_API_TOKEN="mock"),
+        patch.object(conftest.config, "BASE_URL", "https://sandbox.reverb.com/api"),
+        patch.object(conftest.config, "REVERB_ENV", "sandbox"),
+        patch.object(conftest.config, "REVERB_API_TOKEN", "mock"),
+        patch("requests.Session.request") as request,
+    ):
+        request.side_effect = [_make_response(201, {"listing": {"id": 42}}), _make_response(delete_status)]
+        fixture = conftest.known_listing_id.__wrapped__()
+        assert next(fixture) == "42"
+        if delete_status == 500:
+            with pytest.raises(pytest.fail.Exception, match="42"):
+                fixture.close()
+        else:
+            fixture.close()
+        assert request.call_count == 2
+        assert request.call_args.args[:2] == ("DELETE", "https://sandbox.reverb.com/api/listings/42")

@@ -1,43 +1,64 @@
 from __future__ import annotations
 
-import logging
 import os
+from typing import TYPE_CHECKING
 
 import pytest
 
 import reverb_mcp.server as server_module
+from reverb_mcp import config
 from reverb_mcp.client import ReverbClient
 from reverb_mcp.tools import listings
 
-_logger = logging.getLogger(__name__)
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+
+_SANDBOX_URL = "https://sandbox.reverb.com/api"
 
 
 @pytest.fixture(scope="session", autouse=True)
 def require_sandbox_token() -> None:
-    """Fail hard if REVERB_API_TOKEN is not set."""
-    if not os.environ.get("REVERB_API_TOKEN"):
+    """Skip the integration suite outside the Reverb sandbox."""
+    _require_sandbox()
+
+
+def _require_sandbox() -> None:
+    if os.environ.get("REVERB_ENV") != "sandbox" or config.REVERB_ENV != "sandbox" or config.BASE_URL != _SANDBOX_URL:
+        pytest.skip("Integration tests require an explicit sandbox environment and sandbox API URL.")
+    if not config.REVERB_API_TOKEN or os.environ.get("REVERB_API_TOKEN") != config.REVERB_API_TOKEN:
         raise RuntimeError(
-            "REVERB_API_TOKEN must be set to run integration tests. Set it in .env or export it before running pytest."
+            "A consistent sandbox REVERB_API_TOKEN is required. Restart pytest after changing credentials."
         )
 
 
+def _sandbox_client() -> ReverbClient:
+    # A session-scoped fixture alone cannot detect changes made by intervening tests.
+    _require_sandbox()
+    client = ReverbClient()
+    if client.base_url != _SANDBOX_URL:
+        raise RuntimeError("Refusing to run integration tests against a non-sandbox client.")
+    return client
+
+
 @pytest.fixture
-def mcp_client() -> object:
+def mcp_client() -> Iterator[object]:
     """Patch module-level _client with a real ReverbClient for each test.
 
     Mutates server module state directly. Safe because integration tests run
     sequentially and the fixture teardown resets _client to None immediately
     after each test.
     """
-    server_module._client = ReverbClient()
-    yield server_module.mcp
-    server_module._client = None
+    server_module._client = _sandbox_client()
+    try:
+        yield server_module.mcp
+    finally:
+        server_module._client = None
 
 
 @pytest.fixture(scope="session")
-def known_listing_id() -> str:
+def known_listing_id() -> Iterator[str]:
     """Create a draft listing at session start; delete it at session end."""
-    client = ReverbClient()
+    client = _sandbox_client()
     result = listings.create_listing(
         client,
         make="Test",
@@ -48,11 +69,12 @@ def known_listing_id() -> str:
     )
     assert result["success"], f"Failed to create fixture listing: {result['error']}"
     listing_id = str(result["data"]["id"])
-    yield listing_id
-    # delete_draft returns ToolResult and never raises - check result instead of catching exceptions
-    cleanup = listings.delete_draft(client, listing_id=int(listing_id))
-    if not cleanup["success"]:
-        _logger.warning("Failed to delete fixture listing %s during teardown: %s", listing_id, cleanup.get("error"))
+    try:
+        yield listing_id
+    finally:
+        cleanup = listings.delete_draft(client, listing_id=int(listing_id))
+        if not cleanup["success"]:
+            pytest.fail(f"Could not delete sandbox draft {listing_id}. Check the sandbox shop.")
 
 
 @pytest.fixture
