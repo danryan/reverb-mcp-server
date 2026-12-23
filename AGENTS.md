@@ -262,7 +262,7 @@ Reverb returns `429` when throttled. No documented numeric limit — be conserva
 
 ### Pagination
 
-HAL-style. Responses include `_links.next.href` and `_links.prev.href` when more pages exist. Follow `_links.next` to paginate. If absent, you are on the last page.
+HAL-style. Responses include `_links.next.href` and `_links.prev.href` when more pages exist. Follow `_links.next` only within the configured API origin. Reject redirects. If absent, you are on the last page.
 
 ### Condition UUIDs
 

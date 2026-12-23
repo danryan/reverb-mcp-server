@@ -197,3 +197,22 @@ def test_integration_guard_rejects_mismatched_url() -> None:
         pytest.raises(pytest.skip.Exception),
     ):
         conftest.require_sandbox_token.__wrapped__()
+
+
+@pytest.mark.parametrize(
+    "path",
+    ["https://sandbox.reverb.com/api/listings", "http://api.reverb.com/api/listings", "//example.com/api/listings"],
+)
+def test_reject_foreign_links(client: tuple[Any, Any], path: str) -> None:
+    c, session = client
+    with pytest.raises(ReverbAPIError):
+        c.get(path)
+    session.request.assert_not_called()
+
+
+def test_no_automatic_redirects(client: tuple[Any, Any]) -> None:
+    c, session = client
+    session.request.return_value = _make_response(302)
+    with pytest.raises(ReverbAPIError):
+        c.get("/listings")
+    assert session.request.call_args.kwargs["allow_redirects"] is False
