@@ -586,7 +586,7 @@ Test cache:
 
 ### Integration Tests
 
-Mark all with `@pytest.mark.integration`. These require both REVERB_ENV=sandbox and the sandbox API URL. Otherwise the suite skips before creating fixtures.
+Mark all with `@pytest.mark.integration`. These require both REVERB_ENV=sandbox and the sandbox API URL. Check the environment and URL again for every integration client. Unit tests must restore configuration and never reload shared settings in place.
 
 - `test_listings.py` — create draft, update it, fetch it, end it, delete it. Full lifecycle.
 - `test_orders.py` — fetch orders (read-only, cannot create orders via API).

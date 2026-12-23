@@ -11,17 +11,31 @@ from reverb_mcp.client import ReverbClient
 from reverb_mcp.tools import listings
 
 _logger = logging.getLogger(__name__)
+_SANDBOX_URL = "https://sandbox.reverb.com/api"
 
 
 @pytest.fixture(scope="session", autouse=True)
 def require_sandbox_token() -> None:
-    """Never create fixtures unless the selected environment and API origin agree."""
-    if os.environ.get("REVERB_ENV") != "sandbox" or config.BASE_URL != "https://sandbox.reverb.com/api":
+    """Skip the integration suite outside the Reverb sandbox."""
+    _require_sandbox()
+
+
+def _require_sandbox() -> None:
+    if os.environ.get("REVERB_ENV") != "sandbox" or config.REVERB_ENV != "sandbox" or config.BASE_URL != _SANDBOX_URL:
         pytest.skip("Integration tests require an explicit sandbox environment and sandbox API URL.")
-    if not os.environ.get("REVERB_API_TOKEN"):
+    if not config.REVERB_API_TOKEN or os.environ.get("REVERB_API_TOKEN") != config.REVERB_API_TOKEN:
         raise RuntimeError(
-            "REVERB_API_TOKEN must be set to run integration tests. Set it in .env or export it before running pytest."
+            "A consistent sandbox REVERB_API_TOKEN is required. Restart pytest after changing credentials."
         )
+
+
+def _sandbox_client() -> ReverbClient:
+    # A session-scoped fixture alone cannot detect changes made by intervening tests.
+    _require_sandbox()
+    client = ReverbClient()
+    if client.base_url != _SANDBOX_URL:
+        raise RuntimeError("Refusing to run integration tests against a non-sandbox client.")
+    return client
 
 
 @pytest.fixture
@@ -32,15 +46,17 @@ def mcp_client() -> object:
     sequentially and the fixture teardown resets _client to None immediately
     after each test.
     """
-    server_module._client = ReverbClient()
-    yield server_module.mcp
-    server_module._client = None
+    server_module._client = _sandbox_client()
+    try:
+        yield server_module.mcp
+    finally:
+        server_module._client = None
 
 
 @pytest.fixture(scope="session")
 def known_listing_id() -> str:
     """Create a draft listing at session start; delete it at session end."""
-    client = ReverbClient()
+    client = _sandbox_client()
     result = listings.create_listing(
         client,
         make="Test",
