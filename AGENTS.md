@@ -314,7 +314,7 @@ Single class wrapping `requests.Session`.
 - Methods: `get`, `post`, `put`, `delete`. Each takes a path (relative to base_url), optional `params` dict, optional `json` body dict.
 - Use five-second connect and thirty-second read timeouts. Every HTTP call goes through `rate_limiter.retry_with_backoff`.
 - On non-2xx response, pass through `errors.normalize_error`.
-- Return raw `dict[str, Any]` from `response.json()`.
+- Return an empty dict for successful writes without a body, otherwise return the JSON response.
 
 Do not add convenience methods for specific endpoints here. Those belong in `tools/`.
 

@@ -71,6 +71,8 @@ class ReverbClient:
         except requests.RequestException as exc:
             raise ReverbAPIError("Reverb request failed. Verify any write before retrying.") from exc
         self._raise_for_status(response)
+        if method != "GET" and not response.content:
+            return {}
         return response.json()  # type: ignore[no-any-return]
 
     def _resolve_url(self, path: str) -> str:

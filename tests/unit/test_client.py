@@ -139,6 +139,16 @@ class TestReverbClientErrors:
             c.get("/listings")
 
 
+@pytest.mark.parametrize("status", [200, 204])
+def test_empty_write_success(client: tuple[Any, Any], status: int) -> None:
+    c, session = client
+    session.request.return_value = _make_response(status)
+    session.request.return_value.content = b""
+    session.request.return_value.json.side_effect = ValueError("empty")
+    assert c.put("/bump/v2/bids", json_body={"products": [42], "bid": 0.035}) == {}
+    session.request.return_value.json.assert_not_called()
+
+
 class TestReverbClientMethods:
     """Test POST, PUT, DELETE methods."""
 
