@@ -6,6 +6,7 @@ import os
 import pytest
 
 import reverb_mcp.server as server_module
+from reverb_mcp import config
 from reverb_mcp.client import ReverbClient
 from reverb_mcp.tools import listings
 
@@ -14,7 +15,9 @@ _logger = logging.getLogger(__name__)
 
 @pytest.fixture(scope="session", autouse=True)
 def require_sandbox_token() -> None:
-    """Fail hard if REVERB_API_TOKEN is not set."""
+    """Never create fixtures unless the selected environment and API origin agree."""
+    if os.environ.get("REVERB_ENV") != "sandbox" or config.BASE_URL != "https://sandbox.reverb.com/api":
+        pytest.skip("Integration tests require an explicit sandbox environment and sandbox API URL.")
     if not os.environ.get("REVERB_API_TOKEN"):
         raise RuntimeError(
             "REVERB_API_TOKEN must be set to run integration tests. Set it in .env or export it before running pytest."

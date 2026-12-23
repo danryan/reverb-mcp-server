@@ -45,7 +45,7 @@ def _fresh_client():
 def client():
     """Create a ReverbClient with mocked session."""
     with (
-        patch.dict("os.environ", {"REVERB_API_TOKEN": "test-tok"}),
+        patch.dict("os.environ", {"REVERB_API_TOKEN": "test-tok", "REVERB_ENV": "production"}),
         patch("reverb_mcp.client.requests.Session") as mock_session_cls,
     ):
         session = MagicMock()
@@ -173,3 +173,27 @@ class TestReverbClientURLResolution:
         resp = _make_response(200, {})
         with patch("reverb_mcp.client.retry_with_backoff", return_value=resp):
             c.get("/api/listings?page=2")
+
+
+def test_integration_guard_rejects_production() -> None:
+    from reverb_mcp import config
+    from tests.integration import conftest
+
+    with (
+        patch.dict("os.environ", REVERB_ENV="production", REVERB_API_TOKEN="mock"),
+        patch.object(config, "BASE_URL", "https://api.reverb.com/api"),
+        pytest.raises(pytest.skip.Exception),
+    ):
+        conftest.require_sandbox_token.__wrapped__()
+
+
+def test_integration_guard_rejects_mismatched_url() -> None:
+    from reverb_mcp import config
+    from tests.integration import conftest
+
+    with (
+        patch.dict("os.environ", REVERB_ENV="sandbox", REVERB_API_TOKEN="mock"),
+        patch.object(config, "BASE_URL", "https://api.reverb.com/api"),
+        pytest.raises(pytest.skip.Exception),
+    ):
+        conftest.require_sandbox_token.__wrapped__()
