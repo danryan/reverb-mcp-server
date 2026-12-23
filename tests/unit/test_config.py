@@ -1,18 +1,20 @@
 from __future__ import annotations
 
+from importlib.util import find_spec
 from runpy import run_path
 from typing import Any
 from unittest.mock import patch
 
 import pytest
 
-from reverb_mcp import config
-
 
 def _load_config(env: dict[str, str]) -> dict[str, Any]:
     """Execute the settings file in a private namespace without reading the user's .env."""
+    spec = find_spec("reverb_mcp.config")
+    assert spec is not None
+    assert spec.origin is not None
     with patch("dotenv.load_dotenv"), patch.dict("os.environ", env, clear=True):
-        return run_path(config.__file__)
+        return run_path(spec.origin)
 
 
 class TestConfig:

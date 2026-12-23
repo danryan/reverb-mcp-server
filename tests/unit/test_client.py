@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from typing import Any
 from unittest.mock import MagicMock, patch
 
@@ -19,6 +20,14 @@ def _make_response(status_code: int = 200, json_data: dict[str, Any] | None = No
     resp.json.return_value = json_data or {}
     resp.ok = 200 <= status_code < 300
     return resp
+
+
+@pytest.fixture(autouse=True)
+def _unit_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Allow standalone client tests to import settings without a real credential."""
+    if "REVERB_API_TOKEN" not in os.environ:
+        monkeypatch.setenv("REVERB_API_TOKEN", "unit-test-only")
+        monkeypatch.setenv("PYTHON_DOTENV_DISABLED", "1")
 
 
 @pytest.fixture
