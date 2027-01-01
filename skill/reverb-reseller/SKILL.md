@@ -50,7 +50,7 @@ When the user wants to list an item:
 4. Build an optimized title: `[Brand] [Model] [Variant] [Color/Finish] [Year]`. Keep it under 80 characters.
 5. Draft a structured description: What It Is / Condition Details / What's Included / Shipping Info.
 6. Call `create_listing` with all resolved fields. Set `offers_enabled=true` by default.
-7. **Always create as draft first.** Never publish without user confirmation.
+7. **Save the returned listing ID and check warnings. If the ID is missing, check drafts before retrying. Always create as draft first.** Never publish without user confirmation.
 8. Present the draft for review. On confirmation, call `publish_listing`.
 
 Read `references/listing_optimization.md` for title formulas, photo guidance, and category-specific tips.

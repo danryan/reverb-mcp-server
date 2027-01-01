@@ -62,16 +62,25 @@ class ReverbClient:
         url = self._resolve_url(path)
 
         def do_request() -> requests.Response:
-            return self._session.request(method, url, params=params, json=json_body)
+            return self._session.request(
+                method, url, params=params, json=json_body, allow_redirects=False, timeout=(5, 30)
+            )
 
-        response = retry_with_backoff(do_request)
+        try:
+            response = retry_with_backoff(do_request)
+        except requests.RequestException as exc:
+            raise ReverbAPIError("Reverb request failed. Verify any write before retrying.") from exc
         self._raise_for_status(response)
+        if method != "GET" and not response.content:
+            return {}
         return response.json()  # type: ignore[no-any-return]
 
     def _resolve_url(self, path: str) -> str:
         """Resolve a path to a full URL."""
-        if path.startswith("http"):
+        if path.startswith(self.base_url + "/"):
             return path
+        if not path.startswith("/") or path.startswith("//"):
+            raise ReverbAPIError("Reverb link outside the configured API origin.")
         if path.startswith("/api/"):
             # HAL links include /api/ prefix — strip and re-add base_url
             return f"{self.base_url}{path[4:]}"
@@ -79,7 +88,7 @@ class ReverbClient:
 
     def _raise_for_status(self, response: requests.Response) -> None:
         """Raise the appropriate exception for non-2xx responses."""
-        if response.ok:
+        if response.status_code in range(200, 300):
             return
         status = response.status_code
         match status:
